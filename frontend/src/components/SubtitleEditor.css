@@ -1,0 +1,128 @@
+
+.subtitle-editor {
+  margin: 16px 0;
+  padding: 20px;
+  background: #151b2b;
+  border: 1px solid #2d3650;
+  border-radius: 15px;
+}
+
+.subtitle-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.subtitle-toolbar h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.subtitle-toolbar p,
+.subtitle-count {
+  color: #9ba8c3;
+  font-size: 12px;
+}
+
+.subtitle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.local-translation {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  max-width: 28rem;
+}
+
+.local-translation p {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.local-translation [lang="km"] {
+  color: #eeeafa;
+  font-size: 14px;
+}
+
+.subtitle-actions button,
+.subtitle-actions a,
+.subtitle-actions select,
+.subtitle-editor > button {
+  background: #292f47;
+  color: white;
+  border: 1px solid #485275;
+  border-radius: 9px;
+  padding: 10px 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.subtitle-actions button:disabled {
+  opacity: 0.5;
+}
+
+.subtitle-message,
+.subtitle-empty {
+  margin-top: 15px;
+  padding: 14px;
+  background: #232b42;
+  border-radius: 9px;
+  color: #c8d1ec;
+  font-size: 13px;
+}
+
+.subtitle-table {
+  margin: 20px 0;
+  overflow-x: auto;
+}
+
+.subtitle-table-head,
+.subtitle-row {
+  display: grid;
+  grid-template-columns: 145px 130px minmax(180px, 1fr) minmax(180px, 1fr);
+  gap: 10px;
+  min-width: 720px;
+  padding: 9px;
+  align-items: start;
+}
+
+.subtitle-table-head {
+  color: #a9b5ce;
+  font-size: 12px;
+  border-bottom: 1px solid #38445b;
+}
+
+.subtitle-row {
+  border-bottom: 1px solid #273247;
+}
+
+.subtitle-row input,
+.subtitle-row textarea {
+  width: 100%;
+  color: #f4f4fc;
+  background: #101827;
+  border: 1px solid #36435c;
+  border-radius: 7px;
+  padding: 9px;
+  font-family: inherit;
+}
+
+.subtitle-row textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.subtitle-time {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}

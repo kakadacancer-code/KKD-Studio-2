@@ -1,0 +1,236 @@
+
+import json
+import math
+import re
+import uuid
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, ConfigDict
+from faster_whisper import WhisperModel
+from project_activity import json_write_lock, write_json_file
+from services.voice_metadata import clear_voice, voice_key, voice_settings
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+PROJECTS = DATA / "projects"
+MEDIA = DATA / "media"
+
+router = APIRouter(
+    prefix="/api/projects",
+    tags=["AI Transcription"],
+)
+
+
+class Subtitle(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    id: str
+    start: float
+    end: float
+    original: str
+    translated: str = ""
+    speaker: str = "Speaker 1"
+    voice: str = "km-KH-PisethNeural"
+    audio: str | None = None
+    tts_key: str | None = None
+    tts_rate: int = 0
+    dub_seconds: float | None = None
+
+
+class SubtitleUpdate(BaseModel):
+    segments: list[Subtitle]
+
+
+def project_file(pid: str):
+    if not re.fullmatch(r"[0-9a-f]{12}", pid):
+        raise HTTPException(400, "Invalid project ID")
+
+    path = PROJECTS / f"{pid}.json"
+
+    if not path.is_file():
+        raise HTTPException(404, "Project not found")
+
+    return path
+
+
+def load_project(pid: str):
+    path = project_file(pid)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_project(project: dict):
+    write_json_file(project_file(project["id"]), project)
+
+
+@lru_cache(maxsize=2)
+def get_model(size: str):
+    return WhisperModel(
+        size,
+        device="cpu",
+        compute_type="int8",
+    )
+
+
+@router.post("/{pid}/transcribe")
+def transcribe_video(
+    pid: str,
+    model_size: str = "base",
+):
+    if model_size not in ("tiny", "base", "small"):
+        raise HTTPException(400, "Invalid Whisper model")
+
+    project = load_project(pid)
+    video = project.get("video")
+
+    if not video:
+        raise HTTPException(400, "Upload a video first")
+
+    if not video.startswith(f"/media/{pid}/"):
+        raise HTTPException(400, "Invalid media location")
+
+    source = MEDIA / pid / Path(video).name
+
+    if not source.is_file():
+        raise HTTPException(404, "Video file not found")
+
+    try:
+        model = get_model(model_size)
+
+        segments, info = model.transcribe(
+            str(source),
+            language="zh",
+            beam_size=5,
+            vad_filter=True,
+        )
+
+        result = []
+
+        for segment in segments:
+            text = segment.text.strip()
+
+            if not text:
+                continue
+
+            result.append({
+                "id": uuid.uuid4().hex[:12],
+                "start": round(segment.start, 3),
+                "end": round(segment.end, 3),
+                "original": text,
+                "translated": "",
+                "speaker": "Speaker 1",
+                "voice": "km-KH-PisethNeural",
+            })
+
+        with json_write_lock(project_file(pid)):
+            current = load_project(pid)
+            if current.get("video") != video or current.get("segments") != project.get("segments"):
+                raise HTTPException(409, "The video or subtitles changed during transcription. Retry to use the edits.")
+            current["segments"] = result
+            save_project(current)
+
+        return {
+            "detected_language": info.language,
+            "segments": result,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            500,
+            f"Transcription failed: {error}",
+        )
+
+
+@router.put("/{pid}/segments")
+def update_subtitles(
+    pid: str,
+    body: SubtitleUpdate,
+):
+    if len(body.segments) > 10000:
+        raise HTTPException(400, "Too many subtitles")
+
+    for subtitle in body.segments:
+        if not (0 <= subtitle.start < subtitle.end and math.isfinite(subtitle.end)):
+            raise HTTPException(400, "Subtitle timing is invalid")
+
+    with json_write_lock(project_file(pid)):
+        project = load_project(pid)
+        previous = {}
+        for row in project.get("segments", []):
+            line_id = str(row.get("id"))
+            # Older projects can contain duplicate IDs. Only inherit metadata from a unique match.
+            previous[line_id] = row if line_id not in previous else None
+        result = []
+        for subtitle in body.segments:
+            old = previous.get(subtitle.id) or {}
+            row = subtitle.model_dump()
+            # Editing dialogue or timing does not require resending generated metadata.
+            for key in old.keys() - subtitle.model_fields_set:
+                row[key] = old[key]
+            if row.get("audio"):
+                settings = voice_settings(row)
+                if row.get("tts_key"):
+                    stale = row["tts_key"] != voice_key(*settings)
+                else:
+                    stale = old.get("audio") == row["audio"] and voice_settings(old) != settings
+                if stale:
+                    clear_voice(row)
+            result.append(row)
+        project["segments"] = result
+        save_project(project)
+
+    return {"segments": result}
+
+
+def srt_time(value: float):
+    milliseconds = round(value * 1000)
+
+    hours, milliseconds = divmod(
+        milliseconds, 3600000
+    )
+    minutes, milliseconds = divmod(
+        milliseconds, 60000
+    )
+    seconds, milliseconds = divmod(
+        milliseconds, 1000
+    )
+
+    return (
+        f"{hours:02}:{minutes:02}:"
+        f"{seconds:02},{milliseconds:03}"
+    )
+
+
+@router.get("/{pid}/subtitles.srt")
+def download_subtitles(pid: str):
+    project = load_project(pid)
+    blocks = []
+
+    for index, item in enumerate(
+        project.get("segments", []),
+        start=1,
+    ):
+        text = (
+            item.get("translated")
+            or item.get("original")
+            or ""
+        )
+
+        blocks.append(
+            f"{index}\n"
+            f"{srt_time(item['start'])} --> "
+            f"{srt_time(item['end'])}\n"
+            f"{text}"
+        )
+
+    return PlainTextResponse(
+        "\n\n".join(blocks) + "\n",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="KKD_subtitles.srt"'
+            )
+        },
+    )

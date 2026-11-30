@@ -1,0 +1,197 @@
+.kkd-gemini-panel {
+  width: 100%;
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 22px;
+  margin: 22px 0;
+  background: #151d2e;
+  color: #f2f3ff;
+  border: 1px solid #445275;
+  border-radius: 15px;
+}
+
+.kkd-gemini-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.kkd-gemini-head h3 {
+  margin: 0;
+  color: #e2d4ff;
+  font-size: 18px;
+}
+
+.kkd-gemini-head p,
+.kkd-gemini-hint {
+  color: #aebbd5;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.kkd-gemini-head small {
+  color: #bca0ff;
+}
+
+.kkd-gemini-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.kkd-gemini-controls label,
+.kkd-gemini-edit {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  color: #bdc9e2;
+}
+
+.kkd-gemini-controls select {
+  min-width: 170px;
+  padding: 11px;
+  border-radius: 9px;
+  border: 1px solid #52607e;
+  color: white;
+  background: #10182a;
+}
+
+.kkd-gemini-controls button,
+.kkd-gemini-apply {
+  padding: 12px 17px;
+  background: #7956dd;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.kkd-gemini-controls button:disabled,
+.kkd-gemini-apply:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.kkd-gemini-notice {
+  margin: 16px 0;
+  padding: 12px;
+  background: #302c49;
+  color: #e7d6ff;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.kkd-gemini-results {
+  display: grid;
+  gap: 15px;
+  margin: 16px 0;
+  max-height: 680px;
+  overflow-y: auto;
+}
+
+.kkd-gemini-result {
+  padding: 16px;
+  border: 1px solid #465579;
+  background: #1e2941;
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.kkd-gemini-line-head,
+.kkd-gemini-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kkd-gemini-line-head label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.kkd-gemini-line-head span {
+  color: #aab9d6;
+  font-size: 12px;
+}
+
+.kkd-gemini-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.kkd-gemini-compare > div {
+  padding: 12px;
+  background: #111a2d;
+  border: 1px solid #364460;
+  border-radius: 9px;
+  min-width: 0;
+}
+
+.kkd-gemini-compare strong {
+  color: #b2a0eb;
+  font-size: 12px;
+}
+
+.kkd-gemini-compare p {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.kkd-gemini-edit textarea {
+  width: 100%;
+  padding: 13px;
+  background: #10192c;
+  border: 1px solid #675b96;
+  border-radius: 9px;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.8;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.kkd-gemini-apply {
+  width: 100%;
+  margin: 5px 0 16px;
+}
+
+.kkd-gemini-pagination button {
+  background: #283752;
+  color: #e2e6f8;
+  border: 1px solid #52617f;
+  border-radius: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.kkd-gemini-pagination span {
+  font-size: 12px;
+  color: #bdc8df;
+}
+
+@media (max-width: 650px) {
+  .kkd-gemini-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .kkd-gemini-controls label {
+    width: 100%;
+  }
+
+  .kkd-gemini-controls select {
+    width: 100%;
+  }
+}

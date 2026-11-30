@@ -1,0 +1,158 @@
+.kkd-review {
+  margin-top: 18px;
+  padding: 22px;
+  border: 1px solid #303a54;
+  background: #151b2b;
+  border-radius: 15px;
+}
+
+.kkd-review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kkd-review-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.kkd-review-heading p,
+.kkd-review-original {
+  color: #9ca9c4;
+  font-size: 13px;
+}
+
+.kkd-review-save,
+.kkd-review-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid #554c7c;
+  background: #3b315c;
+  color: white;
+  border-radius: 9px;
+}
+
+.kkd-review button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kkd-review-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.kkd-review-summary span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #b9c5de;
+  font-size: 13px;
+}
+
+.kkd-review-list {
+  display: grid;
+  gap: 12px;
+  max-height: 650px;
+  overflow-y: auto;
+}
+
+.kkd-review-line {
+  padding: 17px;
+  background: #1c263a;
+  border: 1px solid #34435d;
+  border-radius: 11px;
+}
+
+.kkd-review-line-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.kkd-review-line-header strong {
+  font-size: 13px;
+}
+
+.kkd-review-status {
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.kkd-review-status.ready {
+  background: #164a3c;
+  color: #84e0bd;
+}
+
+.kkd-review-status.warning {
+  background: #523a2b;
+  color: #f7c48f;
+}
+
+.kkd-review-translation {
+  color: #dccaff;
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.kkd-review-timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.kkd-review-timing label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #b5c0d8;
+}
+
+.kkd-review-timing input {
+  width: 120px;
+  padding: 9px;
+  background: #101827;
+  border: 1px solid #4a5670;
+  border-radius: 7px;
+  color: white;
+}
+
+.kkd-review-durations {
+  display: grid;
+  gap: 5px;
+  color: #a9b8d5;
+  font-size: 12px;
+}
+
+.kkd-review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.kkd-review-audio {
+  width: 100%;
+  max-width: 500px;
+  margin-top: 20px;
+}
+
+.kkd-review-message,
+.kkd-review-warning {
+  color: #f0c587;
+  font-size: 13px;
+}

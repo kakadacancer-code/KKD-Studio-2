@@ -1,0 +1,283 @@
+/* =========================================
+   KKD STUDIO — RESPONSIVE LAYOUT FIX
+   ========================================= */
+
+#kkd-live-editor {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+/* MAIN DASHBOARD */
+
+#kkd-live-editor .kkd-app {
+  display: grid;
+  grid-template-columns:
+    200px
+    minmax(0, 1fr)
+    330px;
+  grid-template-rows: 70px minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 100vh;
+  margin: 0;
+}
+
+#kkd-live-editor .kkd-header {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+#kkd-live-editor .kkd-sidebar {
+  grid-column: 1;
+  min-width: 0;
+}
+
+#kkd-live-editor .kkd-main {
+  grid-column: 2;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 22px;
+  overflow: visible;
+}
+
+#kkd-live-editor .kkd-right-panel {
+  grid-column: 3;
+  width: 100%;
+  min-width: 0;
+  padding: 18px 15px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+/* VIDEO PLAYER */
+
+#kkd-live-editor .kkd-player {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+#kkd-live-editor .kkd-player video {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: contain;
+}
+
+#kkd-live-editor .kkd-heading {
+  min-width: 0;
+}
+
+#kkd-live-editor .kkd-heading h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* SUBTITLE TIMELINE */
+
+#kkd-live-editor .kkd-editor {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  overflow: visible;
+}
+
+#kkd-live-editor .kkd-editor-content {
+  width: 100%;
+  min-width: 0;
+  padding: 18px;
+}
+
+#kkd-live-editor .kkd-cue-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+#kkd-live-editor .kkd-cue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#kkd-live-editor .kkd-cue-text {
+  overflow-wrap: anywhere;
+}
+
+/* RIGHT SIDE AI TOOLS */
+
+#kkd-live-editor .kkd-dub-tools,
+#kkd-live-editor .kkd-dub-tools .timeline {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#kkd-live-editor .kkd-dub-tools input,
+#kkd-live-editor .kkd-dub-tools select,
+#kkd-live-editor .kkd-dub-tools textarea,
+#kkd-live-editor .kkd-dub-tools button {
+  max-width: 100%;
+  min-width: 0;
+}
+
+#kkd-live-editor .kkd-dub-tools button {
+  white-space: normal;
+}
+
+#kkd-live-editor .kkd-dub-tools p {
+  overflow-wrap: anywhere;
+}
+
+/* Full-screen subtitle editor */
+.subtitle-dialog {
+  width: calc(100% - 32px);
+  max-width: 1600px;
+  height: calc(100% - 32px);
+  max-height: none;
+  padding: 0;
+  border: 1px solid #504561;
+  border-radius: 15px;
+  background: #101626;
+  color: #f1f4ff;
+}
+.subtitle-dialog::backdrop { background: #040810d9; }
+.subtitle-dialog > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: #211e31;
+  border-bottom: 1px solid #443a55;
+}
+.subtitle-dialog h2 { margin: 0; font-size: 19px; }
+.subtitle-dialog .kkd-embedded-tool { padding: 0 clamp(10px, 2vw, 26px) 20px; }
+.subtitle-dialog table { width: 100%; }
+
+/* LAPTOP */
+
+@media (max-width: 1450px) {
+  #kkd-live-editor .kkd-app {
+    grid-template-columns:
+      170px
+      minmax(0, 1fr)
+      290px;
+  }
+
+  #kkd-live-editor .kkd-main {
+    padding: 17px;
+  }
+
+  #kkd-live-editor .kkd-cue-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* TABLET / SMALL LAPTOP */
+
+@media (max-width: 1120px) {
+  #kkd-live-editor .kkd-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  #kkd-live-editor .kkd-header,
+  #kkd-live-editor .kkd-sidebar,
+  #kkd-live-editor .kkd-main,
+  #kkd-live-editor .kkd-right-panel,
+  #kkd-live-editor .kkd-video-only {
+    grid-column: 1 / -1;
+  }
+
+  #kkd-live-editor .kkd-sidebar {
+    padding: 10px 14px;
+    border-right: 0;
+    border-bottom: 1px solid #29364e;
+  }
+
+  #kkd-live-editor .kkd-sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  #kkd-live-editor .kkd-sidebar .kkd-nav-button {
+    width: auto;
+    padding: 10px 14px;
+  }
+
+  #kkd-live-editor .kkd-sidebar-bottom,
+  #kkd-live-editor .kkd-nav-title {
+    display: none;
+  }
+
+  #kkd-live-editor .kkd-main {
+    width: 100%;
+    padding: 18px;
+  }
+
+  #kkd-live-editor .kkd-right-panel {
+    max-height: none;
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid #29364e;
+    padding: 20px;
+  }
+
+  #kkd-live-editor .kkd-cue-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 640px) {
+  #kkd-live-editor .kkd-header {
+    min-height: 64px;
+    padding: 10px 13px;
+  }
+
+  #kkd-live-editor .kkd-header-status,
+  #kkd-live-editor .kkd-ai-label {
+    display: none;
+  }
+
+  #kkd-live-editor .kkd-main {
+    padding: 12px;
+  }
+
+  #kkd-live-editor .kkd-heading h1 {
+    font-size: 19px;
+  }
+
+  #kkd-live-editor .kkd-cue-list {
+    grid-template-columns: 1fr;
+  }
+
+  #kkd-live-editor .kkd-editor-tabs {
+    flex-wrap: wrap;
+  }
+
+  #kkd-live-editor .kkd-editor-content {
+    padding: 12px;
+  }
+
+  #kkd-live-editor .kkd-player-toolbar {
+    flex-wrap: wrap;
+  }
+
+}

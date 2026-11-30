@@ -1,0 +1,14 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
+  color: #f5f6fc;
+  background: #0b0f19;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body, p { margin: 0; }
+button, input, textarea, select { font: inherit; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid #9de8ff; outline-offset: 3px; }
+input[type="range"], input[type="checkbox"] { accent-color: #a98bff; }

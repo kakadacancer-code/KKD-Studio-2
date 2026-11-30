@@ -1,0 +1,643 @@
+from project_activity import project_activity
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlparse
+
+import requests
+import yt_dlp
+from ddgs import DDGS
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parent
+MEDIA = ROOT / "data" / "media"
+PROJECTS = ROOT / "data" / "projects"
+
+router = APIRouter(prefix="/api/movie", tags=["Movie Browser"])
+
+DOMAINS = {
+    "youtube": "youtube.com",
+    "bilibili": "bilibili.com",
+    "douyin": "douyin.com",
+    "kuaishou": "kuaishou.com",
+    "xigua": "ixigua.com",
+    "acfun": "acfun.cn",
+    "weibo": "weibo.com",
+}
+
+jobs = {}
+pool = ThreadPoolExecutor(max_workers=2)
+
+
+def platform_for(url):
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+
+    if (
+        parsed.scheme != "https"
+        or parsed.username
+        or parsed.password
+        or parsed.port is not None
+    ):
+        raise ValueError("Only supported HTTPS video URLs are allowed")
+
+    if host == "youtu.be":
+        return "youtube"
+
+    for name, domain in DOMAINS.items():
+        if host == domain or host.endswith("." + domain):
+            return name
+
+    raise ValueError("Unsupported video platform")
+
+
+def normalized_url(value):
+    value = str(value or "").strip()
+    if value.startswith("//"):
+        value = "https:" + value
+    return value
+
+
+def video_card(item, platform):
+    url = normalized_url(
+        item.get("webpage_url") or item.get("url") or ""
+    )
+
+    if not url.startswith("https://"):
+        video_id = str(item.get("id") or "")
+
+        if platform == "bilibili" and video_id.startswith("BV"):
+            url = f"https://www.bilibili.com/video/{video_id}"
+
+    if platform == "youtube":
+        video_id = str(item.get("id") or "")
+
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            url = (
+                "https://www.youtube.com/watch?v="
+                + video_id
+            )
+
+            if not item.get("thumbnail"):
+                item = dict(item)
+                item["thumbnail"] = (
+                    "https://i.ytimg.com/vi/"
+                    + video_id
+                    + "/hqdefault.jpg"
+                )
+
+    try:
+        platform_for(url)
+    except (ValueError, TypeError):
+        return None
+
+    return {
+        "platform": platform,
+        "title": str(item.get("title") or "Untitled")[:220],
+        "url": url,
+        "thumbnail": item.get("thumbnail") or None,
+        "duration": item.get("duration"),
+        "episode_number": item.get("episode_number"),
+    }
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=100)
+    platform: str = "all"
+
+
+class InspectRequest(BaseModel):
+    url: str
+    page: int = Field(default=1, ge=1, le=100)
+
+
+class ImportRequest(BaseModel):
+    project_id: str
+    url: str
+    permission_confirmed: bool = False
+
+
+
+def search_youtube(query):
+    """Search YouTube and return selectable video results."""
+
+    try:
+        with yt_dlp.YoutubeDL({
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "extract_flat": True,
+            "playlistend": 18,
+            "socket_timeout": 20,
+            "ignoreerrors": True,
+            "js_runtimes": (
+                {"node": {}}
+                if shutil.which("node")
+                else {"deno": {}}
+            ),
+        }) as ydl:
+            info = ydl.extract_info(
+                f"ytsearch18:{query}",
+                download=False,
+            )
+
+        videos = []
+
+        for item in (info or {}).get("entries", []):
+            if not item:
+                continue
+
+            card = video_card(item, "youtube")
+
+            if card:
+                videos.append(card)
+
+        if videos:
+            return videos, None
+
+    except Exception:
+        pass
+
+    # Fallback: indexed public YouTube pages.
+    # Not every indexed page will be importable.
+    return search_indexed("youtube", query)
+
+
+def search_bilibili(query):
+    try:
+        with yt_dlp.YoutubeDL({
+            "quiet": True,
+            "no_warnings": True,
+            "extract_flat": True,
+            "playlistend": 18,
+            "socket_timeout": 15,
+            "ignoreerrors": True,
+        }) as ydl:
+            info = ydl.extract_info(
+                f"bilisearch18:{query}",
+                download=False,
+            )
+
+        result = []
+        for item in (info or {}).get("entries", []):
+            if not item:
+                continue
+
+            card = video_card(item, "bilibili")
+            if card:
+                result.append(card)
+
+        if result:
+            return result, None
+
+    except Exception:
+        pass
+
+    return search_indexed("bilibili", query)
+
+
+def search_indexed(platform, query):
+    domain = DOMAINS[platform]
+
+    try:
+        found = DDGS(timeout=12).text(
+            f"site:{domain} {query} 视频",
+            max_results=15,
+            region="cn-zh",
+        ) or []
+
+        results = []
+        seen = set()
+
+        for item in found:
+            url = normalized_url(
+                item.get("href") or item.get("url")
+            )
+
+            try:
+                if platform_for(url) != platform:
+                    continue
+            except ValueError:
+                continue
+
+            if url in seen:
+                continue
+
+            seen.add(url)
+            results.append({
+                "platform": platform,
+                "title": str(
+                    item.get("title") or "Video result"
+                )[:220],
+                "url": url,
+                "thumbnail": None,
+                "duration": None,
+                "episode_number": None,
+            })
+
+        return results, None
+
+    except Exception as exc:
+        return [], str(exc)[:180]
+
+
+@router.post("/search")
+def movie_search(body: SearchRequest):
+    if body.platform != "all" and body.platform not in DOMAINS:
+        raise HTTPException(400, "Unknown platform")
+
+    names = (
+        list(DOMAINS)
+        if body.platform == "all"
+        else [body.platform]
+    )
+
+    def run(name):
+        if name == "youtube":
+            return search_youtube(body.query)
+
+        if name == "bilibili":
+            return search_bilibili(body.query)
+
+        return search_indexed(name, body.query)
+
+    results = []
+    errors = {}
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        pending = {
+            name: executor.submit(run, name)
+            for name in names
+        }
+
+        for name in names:
+            try:
+                items, error = pending[name].result()
+                results.extend(items)
+
+                if error:
+                    errors[name] = error
+            except Exception as exc:
+                errors[name] = str(exc)[:180]
+
+    return {
+        "results": results,
+        "errors": errors,
+        "count": len(results),
+    }
+
+
+def extract_page(url, page):
+    options = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "extract_flat": "in_playlist",
+        "js_runtimes": (
+            {"node": {}}
+            if shutil.which("node")
+            else {"deno": {}}
+        ),
+        "playliststart": (page - 1) * 40 + 1,
+        "playlistend": page * 40,
+        "socket_timeout": 20,
+        "ignoreerrors": True,
+        "noplaylist": False,
+    }
+
+    with yt_dlp.YoutubeDL(options) as ydl:
+        return ydl.extract_info(url, download=False)
+
+
+@router.post("/inspect")
+def inspect_movie(body: InspectRequest):
+    try:
+        platform = platform_for(body.url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    try:
+        info = extract_page(body.url, body.page)
+
+        if not info:
+            raise ValueError("No metadata returned")
+
+        # Bilibili Bangumi videos can expose a season ID.
+        # Inspect the season to display its episode list.
+        season_id = info.get("season_id")
+
+        if (
+            platform == "bilibili"
+            and season_id
+            and not info.get("entries")
+        ):
+            season_url = (
+                "https://www.bilibili.com/"
+                f"bangumi/play/ss{season_id}"
+            )
+            try:
+                season_info = extract_page(
+                    season_url, body.page
+                )
+                if season_info and season_info.get("entries"):
+                    info = season_info
+            except Exception:
+                pass
+
+        entries = info.get("entries")
+
+        if entries is None:
+            entries = [info]
+
+        episodes = []
+
+        for entry in entries:
+            if not entry:
+                continue
+
+            card = video_card(entry, platform)
+
+            if card:
+                episodes.append(card)
+
+        if not episodes:
+            raise ValueError(
+                "No accessible video or episode URLs found"
+            )
+
+        total = info.get("playlist_count")
+        has_more = (
+            body.page * 40 < total
+            if isinstance(total, int)
+            else len(episodes) >= 40
+        )
+
+        return {
+            "title": info.get("title") or "Video",
+            "thumbnail": info.get("thumbnail"),
+            "episodes": episodes,
+            "is_series": info.get("entries") is not None,
+            "page": body.page,
+            "has_more": has_more,
+            "platform": platform,
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            422,
+            "Could not inspect this video. It may require "
+            "login, be unavailable, or not be supported: "
+            + str(exc)[:300],
+        )
+
+
+def update_job(job_id, **values):
+    jobs[job_id].update(values)
+
+
+def download_worker(job_id, pid, url):
+    try:
+        with project_activity(PROJECTS / f"{pid}.json"):
+            download_project_video(job_id, pid, url)
+    except Exception as exc:
+        update_job(job_id, stage="error", message=str(exc)[:600])
+
+
+def download_project_video(job_id, pid, url):
+    media = MEDIA / pid
+    media.mkdir(parents=True, exist_ok=True)
+
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="kkd_import_",
+            dir=media,
+        ) as temporary:
+            work = Path(temporary)
+
+            def progress(data):
+                if data.get("status") != "downloading":
+                    return
+
+                total = (
+                    data.get("total_bytes")
+                    or data.get("total_bytes_estimate")
+                )
+                received = data.get("downloaded_bytes") or 0
+
+                percentage = (
+                    round(received / total * 100, 1)
+                    if total
+                    else None
+                )
+
+                update_job(
+                    job_id,
+                    stage="downloading",
+                    percent=percentage,
+                    downloaded=received,
+                    message="Downloading video...",
+                )
+
+                if shutil.disk_usage(work).free < 512 * 1024**2:
+                    raise RuntimeError(
+                        "Low disk space. Import stopped."
+                    )
+
+            with yt_dlp.YoutubeDL({
+                "format": "bv*+ba/b",
+                "js_runtimes": (
+                    {"node": {}}
+                    if shutil.which("node")
+                    else {"deno": {}}
+                ),
+                "outtmpl": str(
+                    work / "%(id)s.%(ext)s"
+                ),
+                "merge_output_format": "mp4",
+                "noplaylist": True,
+                "quiet": True,
+                "no_warnings": True,
+                "socket_timeout": 30,
+                "retries": 5,
+                "fragment_retries": 5,
+                "progress_hooks": [progress],
+            }) as ydl:
+                ydl.download([url])
+
+            candidates = [
+                p for p in work.iterdir()
+                if p.suffix.lower() in {
+                    ".mp4", ".mkv", ".webm", ".mov"
+                }
+            ]
+
+            if not candidates:
+                raise RuntimeError(
+                    "No usable video downloaded. "
+                    "The site may restrict access."
+                )
+
+            source = max(
+                candidates,
+                key=lambda item: item.stat().st_size,
+            )
+
+            update_job(
+                job_id,
+                stage="preparing",
+                message="Preparing video for KKD...",
+            )
+
+            if source.suffix.lower() != ".mp4":
+                converted = work / "converted.mp4"
+
+                process = subprocess.run(
+                    [
+                        "ffmpeg", "-nostdin", "-y",
+                        "-i", str(source),
+                        "-map", "0:v:0",
+                        "-map", "0:a:0?",
+                        "-c:v", "copy",
+                        "-c:a", "aac",
+                        "-movflags", "+faststart",
+                        str(converted),
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+
+                if process.returncode:
+                    raise RuntimeError(
+                        "MP4 conversion failed: "
+                        + process.stderr[-400:]
+                    )
+
+                source = converted
+
+            update_job(
+                job_id,
+                stage="uploading",
+                percent=100,
+                message="Adding video to KKD project...",
+            )
+
+            # Reuse KKD's existing upload endpoint so that
+            # it sets video metadata and timeline correctly.
+            # Stream the multipart upload without loading
+            # the whole movie into Python memory.
+            from requests_toolbelt.multipart.encoder import MultipartEncoder
+
+            with source.open("rb") as stream:
+                encoder = MultipartEncoder(
+                    fields={
+                        "file": (
+                            "imported_movie.mp4",
+                            stream,
+                            "video/mp4",
+                        )
+                    }
+                )
+
+                response = requests.post(
+                    f"http://127.0.0.1:8000/"
+                    f"api/projects/{pid}/upload",
+                    data=encoder,
+                    headers={
+                        "Content-Type": encoder.content_type
+                    },
+                    timeout=(30, 7200),
+                )
+
+            if not response.ok:
+                raise RuntimeError(
+                    "KKD upload failed: "
+                    + response.text[:450]
+                )
+
+            project = response.json()
+
+            update_job(
+                job_id,
+                stage="done",
+                percent=100,
+                message="Import completed!",
+                project=project,
+            )
+
+    except Exception as exc:
+        update_job(
+            job_id,
+            stage="error",
+            message=str(exc)[:600],
+        )
+
+
+@router.post("/import")
+def start_import(body: ImportRequest):
+    if not body.permission_confirmed:
+        raise HTTPException(
+            400, "Confirm your permission to import this media"
+        )
+
+    pid = body.project_id
+
+    if not re.fullmatch(r"[0-9a-f]{12}", pid):
+        raise HTTPException(400, "Invalid project ID")
+
+    try:
+        platform_for(body.url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    project_file = PROJECTS / f"{pid}.json"
+
+    if not project_file.is_file():
+        raise HTTPException(404, "Project not found")
+
+    project = json.loads(
+        project_file.read_text(encoding="utf-8")
+    )
+
+    if project.get("video"):
+        raise HTTPException(
+            409, "Choose a new empty project for this import"
+        )
+
+    if shutil.disk_usage(MEDIA).free < 1024**3:
+        raise HTTPException(
+            507, "At least 1 GB of free disk space required"
+        )
+
+    job_id = uuid.uuid4().hex[:16]
+
+    jobs[job_id] = {
+        "stage": "queued",
+        "percent": None,
+        "message": "Waiting to start...",
+        "project": None,
+    }
+
+    pool.submit(download_worker, job_id, pid, body.url)
+
+    return {"job_id": job_id}
+
+
+@router.get("/import/{job_id}")
+def import_progress(job_id: str):
+    job = jobs.get(job_id)
+
+    if not job:
+        raise HTTPException(
+            404, "Import job not found or server restarted"
+        )
+
+    return job
+
+# KKD_YOUTUBE_BROWSER_V1

@@ -1,0 +1,144 @@
+.kkd-rights {
+  margin-top: 18px;
+  padding: 22px;
+  background: #151b2b;
+  border: 1px solid #303a54;
+  border-radius: 15px;
+}
+
+.kkd-rights-header,
+.kkd-rights-actions,
+.kkd-rights-marker,
+.kkd-rights-marker-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.kkd-rights-header,
+.kkd-rights-marker {
+  justify-content: space-between;
+}
+
+.kkd-rights-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+
+.kkd-rights-header p,
+.kkd-rights-info,
+.kkd-rights-disclaimer {
+  color: #a8b5d0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.kkd-rights-fields {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 14px;
+  margin: 22px 0;
+}
+
+.kkd-rights label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #bbc8e2;
+  font-size: 12px;
+}
+
+.kkd-rights input,
+.kkd-rights textarea,
+.kkd-rights select {
+  min-width: 0;
+  padding: 10px;
+  color: white;
+  background: #0f1728;
+  border: 1px solid #485473;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.kkd-rights textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+.kkd-rights-marker-form label {
+  flex: 1 1 125px;
+}
+
+.kkd-rights-marker-form label:last-of-type {
+  flex: 2 1 180px;
+}
+
+.kkd-rights button,
+.kkd-rights-export a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  background: #483682;
+  border: 1px solid #7763b4;
+  color: white;
+  border-radius: 9px;
+  text-decoration: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kkd-rights button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.kkd-rights-list {
+  display: grid;
+  gap: 9px;
+  margin: 22px 0;
+}
+
+.kkd-rights-marker {
+  padding: 12px;
+  background: #202940;
+  border: 1px solid #394962;
+  border-radius: 9px;
+}
+
+.kkd-rights-marker p {
+  margin: 6px 0 0;
+  color: #aebcda;
+  font-size: 12px;
+}
+
+.kkd-rights-warning {
+  padding: 12px;
+  margin: 14px 0;
+  background: #453325;
+  color: #f4c692;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.kkd-rights-export {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.kkd-rights-export video {
+  width: 100%;
+  max-width: 650px;
+}
+
+@media (max-width: 700px) {
+  .kkd-rights-fields {
+    grid-template-columns: 1fr;
+  }
+}

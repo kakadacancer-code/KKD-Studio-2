@@ -1,0 +1,264 @@
+.kkd-voice-tuning {
+  margin-top: 18px;
+  padding: 22px;
+  background: #151b2b;
+  border: 1px solid #303a54;
+  border-radius: 15px;
+}
+
+.kkd-voice-heading,
+.kkd-voice-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kkd-voice-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.kkd-voice-heading p,
+.kkd-voice-original,
+.kkd-voice-note,
+.kkd-voice-empty {
+  color: #a5b2ce;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.kkd-voice-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.kkd-voice-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  max-height: 720px;
+  overflow-y: auto;
+}
+
+.kkd-voice-card {
+  padding: 17px;
+  border-radius: 12px;
+  background: #1d273b;
+  border: 1px solid #394760;
+}
+
+.kkd-voice-card-top strong {
+  font-size: 13px;
+}
+
+.kkd-voice-ready,
+.kkd-voice-warning {
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.kkd-voice-ready {
+  color: #86ebbe;
+  background: #174635;
+}
+
+.kkd-voice-warning {
+  color: #ffce91;
+  background: #4b3529;
+}
+
+.kkd-voice-khmer {
+  font-size: 16px;
+  color: #dcc9ff;
+  line-height: 1.8;
+}
+
+.kkd-voice-metrics {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #aebbd6;
+  font-size: 12px;
+  margin: 12px 0;
+}
+
+.kkd-voice-controls {
+  display: flex;
+  gap: 14px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.kkd-voice-controls label {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  color: #b6c5df;
+}
+
+.kkd-voice-controls select {
+  background: #10192a;
+  border: 1px solid #52607c;
+  border-radius: 8px;
+  color: white;
+  padding: 10px;
+}
+
+.kkd-voice-controls input[type="range"] {
+  width: 170px;
+  accent-color: #b495ff;
+}
+
+.kkd-voice-controls button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  background: #7955dc;
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.kkd-voice-controls button:disabled {
+  opacity: 0.5;
+}
+
+.kkd-voice-audio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.kkd-voice-audio audio {
+  width: 100%;
+  max-width: 420px;
+}
+
+.kkd-voice-message {
+  color: #dccbff;
+  margin-top: 16px;
+}
+
+.kkd-voice-note {
+  margin-top: 20px;
+}
+
+.kkd-voice-auto-fit {
+  background: #176b57 !important;
+  color: #fff;
+}
+
+
+.kkd-voice-controls .kkd-voice-extend {
+  background: #344766;
+  color: #ffffff;
+  border: 1px solid #6b88b5;
+}
+
+
+
+/* Manual Khmer dialogue editor */
+.kkd-line-edit-toggle {
+  margin: 12px 0;
+}
+
+.kkd-line-edit-toggle button {
+  background: #344766;
+  color: #fff;
+  border: 1px solid #7387aa;
+  border-radius: 8px;
+  padding: 10px 15px;
+  cursor: pointer;
+}
+
+.kkd-line-edit-panel {
+  padding: 16px;
+  border: 1px solid #556489;
+  border-radius: 12px;
+  background: #121c30;
+  margin: 12px 0;
+}
+
+.kkd-line-edit-panel label {
+  display: grid;
+  gap: 8px;
+  color: #c6d5ef;
+  font-size: 13px;
+}
+
+.kkd-line-edit-panel textarea,
+.kkd-line-edit-panel input {
+  width: 100%;
+  padding: 12px;
+  color: white;
+  background: #0c1525;
+  border: 1px solid #526587;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.kkd-line-edit-panel textarea {
+  resize: vertical;
+  line-height: 1.8;
+  font-size: 16px;
+}
+
+.kkd-line-edit-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 15px;
+}
+
+.kkd-line-edit-panel p {
+  font-size: 12px;
+  color: #aab9d7;
+  line-height: 1.6;
+}
+
+.kkd-line-edit-panel .kkd-line-save {
+  background: #7955dc;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  cursor: pointer;
+}
+
+.kkd-line-edit-panel .kkd-line-save:disabled {
+  opacity: 0.5;
+}
+
+
+
+.kkd-voice-bulk-fix {
+  margin: 18px 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kkd-voice-bulk-fix button {
+  background: #19745d;
+  border: 1px solid #319c82;
+  border-radius: 10px;
+  color: white;
+  padding: 12px 20px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kkd-voice-bulk-fix button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}

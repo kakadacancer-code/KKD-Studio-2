@@ -1,0 +1,254 @@
+.kkd-multi-search {
+  margin: 30px 0;
+  padding: 24px;
+  border: 1px solid #34405d;
+  border-radius: 18px;
+  background: #121a2b;
+  color: #f1f3ff;
+}
+
+.kkd-multi-header,
+.kkd-multi-summary,
+.kkd-multi-card-top,
+.kkd-multi-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.kkd-multi-header h2 {
+  margin: 6px 0;
+  font-size: 25px;
+}
+
+.kkd-multi-header p,
+.kkd-multi-footer {
+  color: #a5b4d0;
+  font-size: 13px;
+}
+
+.kkd-multi-eyebrow {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #bb9cff;
+}
+
+.kkd-multi-source {
+  font-size: 11px;
+  color: #bcc4df;
+}
+
+.kkd-multi-form {
+  display: flex;
+  gap: 10px;
+  margin: 23px 0 17px;
+}
+
+.kkd-multi-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #485474;
+  border-radius: 10px;
+  color: white;
+  background: #0b1323;
+  font: inherit;
+}
+
+.kkd-multi-form input:focus {
+  outline: 2px solid #9475eb;
+  outline-offset: 1px;
+}
+
+.kkd-multi-form button {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  background: #825ce5;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kkd-multi-form button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.kkd-multi-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.kkd-multi-tabs button {
+  padding: 9px 13px;
+  background: #1e2940;
+  border: 1px solid #3d4967;
+  border-radius: 20px;
+  color: #b5c3df;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kkd-multi-tabs button.active {
+  background: #513982;
+  border-color: #a68af2;
+  color: white;
+}
+
+.kkd-multi-summary {
+  margin-top: 23px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #bfcae4;
+}
+
+.kkd-multi-summary a {
+  color: #d1bfff;
+}
+
+.kkd-multi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 18px;
+}
+
+.kkd-multi-card {
+  padding: 18px;
+  border: 1px solid #3a4663;
+  border-radius: 13px;
+  background: #1c263b;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kkd-multi-symbol {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  color: #d6bfff;
+  border-radius: 10px;
+  background: #493769;
+}
+
+.kkd-multi-card-top span {
+  font-size: 11px;
+  color: #b8c8e7;
+}
+
+.kkd-multi-card h3 {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 17px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.kkd-multi-card p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #aebdd7;
+  flex: 1;
+}
+
+.kkd-multi-actions {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.kkd-multi-actions a,
+.kkd-multi-actions button {
+  border: 1px solid #59678a;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: white;
+  background: #283650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kkd-multi-actions a {
+  background: #7154c8;
+  border-color: #7154c8;
+}
+
+.kkd-multi-notice,
+.kkd-multi-empty {
+  margin-top: 17px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #30304a;
+  color: #f0d3a0;
+  font-size: 13px;
+}
+
+.kkd-multi-footer {
+  margin-top: 20px;
+}
+
+@media (max-width: 950px) {
+  .kkd-multi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .kkd-multi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kkd-multi-form {
+    flex-direction: column;
+  }
+
+  .kkd-multi-search {
+    padding: 16px;
+  }
+}
+
+
+/* KKD video thumbnail cards */
+
+.kkd-multi-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #30244b, #14253a);
+  display: grid;
+  place-items: center;
+}
+
+.kkd-multi-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.kkd-multi-cover-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  color: #c6b1fa;
+}
+
+.kkd-multi-cover-fallback span {
+  font-size: 32px;
+}
+
+.kkd-multi-cover-fallback small {
+  color: #a7a9c8;
+  font-size: 11px;
+}
+

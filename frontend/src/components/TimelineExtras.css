@@ -1,0 +1,98 @@
+.kkd-extras {
+  margin-top: 18px;
+}
+
+.kkd-extras h3 {
+  font-size: 17px;
+}
+
+.kkd-waveform {
+  display: flex;
+  gap: 4px;
+  min-height: 100px;
+  margin: 20px 0;
+  padding: 10px 6px;
+  border: 1px solid #3b4562;
+  background: #0b1425;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.kkd-waveform-clip {
+  min-width: 32px;
+  background: #173c3e;
+  border: 1px solid #306966;
+  border-radius: 5px;
+  padding: 9px 3px;
+}
+
+.kkd-waveform-bars {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kkd-waveform-bars span {
+  flex: 1;
+  min-width: 1px;
+  background: #55d6b7;
+  border-radius: 2px;
+}
+
+.kkd-live-caption {
+  margin: 15px 0;
+  padding: 18px;
+  background: #202940;
+  border-radius: 10px;
+}
+
+.kkd-live-caption p {
+  color: #d4dbea;
+  line-height: 1.6;
+}
+
+.kkd-live-caption .kkd-khmer {
+  color: #decaff;
+  font-size: 17px;
+}
+
+.kkd-extras-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kkd-extras-actions button,
+.kkd-extras-actions a,
+.kkd-caption-result a {
+  padding: 11px 15px;
+  border: 1px solid #8069cd;
+  border-radius: 9px;
+  background: #483580;
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.kkd-extras-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.kkd-extras-status {
+  color: #bdc8e2;
+}
+
+.kkd-caption-result {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  margin-top: 18px;
+}
+
+.kkd-caption-result video {
+  width: 100%;
+  max-width: 680px;
+}

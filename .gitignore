@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv-demucs/
+venv/
+
+# React
+node_modules/
+dist/
+
+# Private configuration
+.env
+.env.*
+!.env.example
+
+# Generated media and project data
+backend/data/media/
+backend/data/projects/
+backend/data/backups/
+*.mp4
+*.mkv
+*.mp3
+*.wav
+
+# Temporary files
+*.log
+*.bak
+*.backup
+*.backup_*
+*_backup
+*_backup_*
+*.playback-backup
+backend/data/.studio-start.lock
