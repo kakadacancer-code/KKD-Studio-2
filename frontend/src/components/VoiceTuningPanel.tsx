@@ -5,7 +5,7 @@ import { Headphones, RefreshCw, SlidersHorizontal } from "lucide-react";
 import type { SubtitleSegment } from "./SubtitleEditor";
 import "./VoiceTuningPanel.css";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 type TunedSegment = SubtitleSegment & {
   audio?: string | null;

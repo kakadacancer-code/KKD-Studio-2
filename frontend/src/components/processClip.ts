@@ -35,7 +35,11 @@ export async function processClip(
       if (shouldPause()) return paused;
       onStatus(`Translating the clip into Khmer · ${remaining} lines remaining`);
       const result = await request<Batch & { remaining: number }>(
-        `${base}/translate?limit=10`, { method: "POST" },
+        `${base}/translate-local-next`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ limit: 4 }),
+        },
       );
       rows = result.segments;
       onSegments(rows);

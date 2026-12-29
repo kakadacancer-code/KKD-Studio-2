@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import threading
@@ -91,12 +92,13 @@ def load_translation_model():
     except FileNotFoundError:
         model_path = snapshot_download(MODEL_ID, allow_patterns=list(MODEL_FILES))
 
+    available_cpus = getattr(os, "process_cpu_count", os.cpu_count)() or 2
     translator = ctranslate2.Translator(
         model_path,
         device="cpu",
         compute_type="int8",
         inter_threads=1,
-        intra_threads=2,
+        intra_threads=min(4, available_cpus),
     )
 
     tokenizer = spm.SentencePieceProcessor(

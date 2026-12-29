@@ -27,7 +27,7 @@ import { firstEndingAfter, indexSubtitles } from "./subtitleTiming";
 import DubbingPanel, { type DubbedOutputs, type DubbingProjectProps, type SoundMix } from "./DubbingPanel";
 import "./KKDStudioLayout.css";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 type Segment = {
   start: number | string;

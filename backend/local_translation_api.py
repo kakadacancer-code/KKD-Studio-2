@@ -13,11 +13,12 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from services.khmer_translation import (
-    DAY_NUMBERS, HAN, KHMER_DAYS, WEEKDAY, checked_drafts, compact, consistent_translations, continues_dialogue,
-    dialogue_markers_match, digits, fixed_translation, needs_dialogue_context, output_problem, reference_line, scene_neighbours,
-    spoken_dialogue_problem, subtitle_terms, subtitle_text, verify_dialogue_drafts, wording_references, written_clocks,
+    DAY_NUMBERS, DIALOGUE_INTENTS, HAN, KHMER_DAYS, WEEKDAY, checked_drafts, compact, consistent_translations, continues_dialogue,
+    dialogue_markers_match, digits, fixed_translation, needs_dialogue_context, output_problem, preserve_dialogue_ending,
+    reference_line, scene_neighbours, spoken_dialogue_problem, subtitle_terms, subtitle_text, verify_dialogue_drafts,
+    wording_references, written_clocks,
 )
-from translation_api import cached_model_path, commit_translations, load_glossary, pending_translations, save_translated_lines
+from translation_api import PendingTranslation, cached_model_path, commit_translations, load_glossary, pending_translations, save_translated_lines
 
 router = APIRouter(
     prefix="/api/projects",
@@ -26,8 +27,10 @@ router = APIRouter(
 
 PROJECTS = Path(__file__).resolve().parent / "data/projects"
 MODEL = os.getenv("KKD_LOCAL_MODEL", "kkd-khmer-7b")
+PREFERRED_MODEL = "hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M"
 COMPACT_MODEL = "hf.co/tencent/HY-MT1.5-1.8B-GGUF:Q4_K_M"
 LARGE_MODEL = "hf.co/tencent/HY-MT1.5-7B-GGUF:Q4_K_M"
+OLLAMA_API = "http://127.0.0.1:11434/api/"
 KHMER_DIGITS = str.maketrans("0123456789", "០១២៣៤៥៦៧៨៩")
 DIALOGUE_GROUP_SIZE = 4
 LOCK = threading.Lock()
@@ -55,8 +58,15 @@ class ModelMissing(DialogueUnavailable):
     pass
 
 
-SPOKEN_STYLE = ("用柬埔寨人自然说出口的对白，按意群断句，不逐词加空格。根据人物关系选择称呼，保留谁对谁说、否定、"
-                "请求或命令、反问、讽刺和感叹的语气。成语译其意思。不要编造亲属关系、性别、情绪或旁白。")
+class DialogueTruncated(ValueError):
+    pass
+
+
+SPOKEN_STYLE = ("写成柬埔寨人实际会说的口语对白，短句优先，按意群留空格。先弄清说话人想表达什么，"
+                "保留催促、责备、客气、反问、讽刺或感激等语气。套话和成语按意思译。保留谁对谁说、肯定或否定。"
+                "称呼按人物关系选。关系不明确时用中性的ខ្ញុំ，可以省掉不必要的‘你’。"
+                "只有对白明确粗鲁或很熟络时才用អញ、ឯង。已有译文只供人名和称呼参考。"
+                "不要编造亲属关系、性别、情绪或旁白。")
 SCENE_STYLE = ("先结合相邻字幕弄清本句是接话还是同一句的续句。用常用动词和简短句子，称呼只选一种。"
                "欠人情是欠恩情，消气是别再生气。原文疑似听写错误时，依据上下文判断；依然不清楚就只表达能确定的意思。"
                "勿把相邻字幕的台词提前说出来。")
@@ -67,7 +77,11 @@ def dialogue_context(segments, lines, references):
     previous = following = ""
     first, last = lines[0].index, lines[-1].index
     extended = any(needs_scene_translation(segments, line) for line in lines)
-    for index in scene_neighbours(segments, first, last):
+    neighbours = scene_neighbours(segments, first, last)
+    scene_rows = [segments[index] for index in (*range(first, last + 1), *neighbours)]
+    # Transcription starts every row with this placeholder, even when speakers alternate.
+    has_speaker_assignments = any(row.get("speaker") not in (None, "", "Speaker 1") for row in scene_rows)
+    for index in neighbours:
         ref = reference_line(segments[index])
         if index == first - 1:
             label, previous = "上文", ref["chinese"]
@@ -78,13 +92,13 @@ def dialogue_context(segments, lines, references):
             notes.append(f"{label}：{ref['chinese']}")
         else:
             continue
-        if "speaker" in ref:
+        if "speaker" in ref and has_speaker_assignments:
             notes.append(f"{label}说话人：{ref['speaker']}")
         if "khmer" in ref:
             notes.append(f"{label}已有译文：{ref['khmer']}")
     for n, line in enumerate(lines, 1):
         speaker = segments[line.index].get("speaker")
-        if speaker:
+        if speaker and has_speaker_assignments:
             label = "本句" if len(lines) == 1 else f"[{str(n).translate(KHMER_DIGITS)}]"
             notes.append(f"{label}说话人：{str(speaker)[:80]}")
     pairs = dict.fromkeys(pair for line in lines for pair in references.get(line.index, ()))
@@ -122,8 +136,9 @@ def dialogue_prompt(text, previous, following, terms, source, notes=""):
         instructions.append(f"若“{phrase}”表示时间，对应 ម៉ោង{clock.translate(KHMER_DIGITS)}。")
     if re.search(r"\d", WEEKDAY.sub("", normalized)):
         instructions.append("保留原文数字。")
+    instructions.extend(hint for pattern, hint in DIALOGUE_INTENTS if pattern.search(text))
     instructions.append(SPOKEN_STYLE)
-    instructions.append("只把下面这一句译成简洁的高棉语（ភាសាខ្មែរ）。上下文仅供参考，只输出译文。\n\n" + text)
+    instructions.append("只把【待翻译】的一句译成高棉语（ភាសាខ្មែរ）。上下文仅供参考，只输出这句译文。\n\n【待翻译】\n" + text)
     return "\n".join(instructions)
 
 
@@ -187,9 +202,32 @@ def compact_dialogue_group(texts, previous, following, source, *, notes=""):
     return tuple(km if km and len(sources_by_answer[compact(km)]) == 1 else None for km in drafts)
 
 
+@lru_cache(maxsize=1)
+def installed_dialogue_model(_time_window):
+    try:
+        with urllib.request.urlopen(OLLAMA_API + "tags", timeout=2) as response:
+            models = json.load(response).get("models", [])
+    except (OSError, ValueError):
+        return None
+    return next((entry["name"] for entry in models if entry.get("name") == PREFERRED_MODEL), None)
+
+
+def preferred_dialogue_model():
+    if "KKD_LOCAL_MODEL" in os.environ:
+        return None
+    # Notice new Ollama downloads without querying the model list for every cue.
+    return installed_dialogue_model(time.monotonic() // 15)
+
+
 @lru_cache(maxsize=1024)
-def translate_chinese_to_khmer(text: str, previous="", following="", terms=(), quick=False, source="zho_Hans", *, notes="") -> str:
+def translate_chinese_to_khmer(text: str, previous="", following="", terms=(), quick=False, source="zho_Hans", *, notes="", preferred=None) -> str:
     prompt = dialogue_prompt(text, previous, following, terms, source, notes)
+
+    if preferred:
+        try:
+            return ollama_translation(preferred, prompt, text, terms, repair_delivery=True)
+        except ModelMissing:
+            installed_dialogue_model.cache_clear()
 
     # Isolated words and terminology need the larger dialogue model. Longer cues
     # can usually be resolved with the smaller checkpoint. Honour a configured model.
@@ -209,8 +247,16 @@ def translate_chinese_to_khmer(text: str, previous="", following="", terms=(), q
 
 
 def ollama_translation(model, prompt, text, terms, *, repair_delivery=False):
-    budget = line_token_budget(text)
-    translated = subtitle_text(ollama_response(model, prompt, budget))
+    estimated_budget = line_token_budget(text)
+    # Even a short Chinese cue can take many more tokens in spoken Khmer.
+    budget = min(1024, estimated_budget + 64) if repair_delivery else estimated_budget
+    try:
+        translated = subtitle_text(ollama_response(model, prompt, budget))
+    except DialogueTruncated:
+        if not repair_delivery:
+            raise
+        budget = max(256, estimated_budget * 2)
+        translated = subtitle_text(ollama_response(model, prompt, budget))
     problem = output_problem(text, translated, terms)
     if problem and repair_delivery and problem == spoken_dialogue_problem(text, translated):
         translated = subtitle_text(ollama_response(
@@ -218,7 +264,7 @@ def ollama_translation(model, prompt, text, terms, *, repair_delivery=False):
         problem = output_problem(text, translated, terms)
     if problem:
         raise ValueError(problem)
-    return translated
+    return preserve_dialogue_ending(text, translated)
 
 
 def ollama_response(model, prompt, budget, *, prefix=""):
@@ -242,7 +288,7 @@ def ollama_response(model, prompt, budget, *, prefix=""):
         endpoint = "chat"
         payload["messages"] = [{"role": "user", "content": prompt}]
     request = urllib.request.Request(
-        "http://127.0.0.1:11434/api/" + endpoint,
+        OLLAMA_API + endpoint,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
@@ -266,7 +312,7 @@ def ollama_response(model, prompt, budget, *, prefix=""):
     if result.get("error"):
         raise DialogueUnavailable(str(result["error"]))
     if result.get("done_reason") == "length" or result.get("done") is False:
-        raise ValueError("The dialogue model stopped before completing the line.")
+        raise DialogueTruncated("The dialogue model stopped before completing the line.")
     answer = result.get("response") if endpoint == "generate" else result.get("message", {}).get("content")
     return prefix + answer if isinstance(answer, str) else ""
 
@@ -304,29 +350,66 @@ def compact_context_drafts(group, segments, source, references):
         yield line, value
 
 
-def checked_contextual_lines(lines, segments, terms, source, references):
+def checked_contextual_lines(lines, segments, terms, source, references, *, first_group_only=False):
     global _compact_retry_at
     if "KKD_LOCAL_MODEL" in os.environ or time.monotonic() < _compact_retry_at:
         return {}
     candidates = [line for line in lines if not terms[line.text] and not references[line.index]
                   and not needs_scene_translation(segments, line) and 2 < len(HAN.findall(line.text)) <= 80
                   and not re.search(r"\d", line.text) and not WEEKDAY.search(line.text) and not written_clocks(line.text)]
-    if not candidates:
+    if not candidates or (first_group_only and candidates[0] != lines[0]):
         return {}
+    groups = dialogue_groups(candidates)
+    if first_group_only:
+        groups = islice(groups, 1)
     try:
         cached_model_path()
         drafts = {}
-        for group in dialogue_groups(candidates):
+        for group in groups:
             try:
                 drafts.update(compact_context_drafts(group, segments, source, references))
             except DialogueUnavailable:
                 # Some installations only have the configured large model.
                 _compact_retry_at = time.monotonic() + 60
                 break
-        return verify_dialogue_drafts(drafts, source)
+        return {line: preserve_dialogue_ending(line.text, km)
+                for line, km in verify_dialogue_drafts(drafts, source).items()}
     except (OSError, RuntimeError, ValueError, ImportError):
         _compact_retry_at = time.monotonic() + 60
         return {}
+
+
+@router.post("/{pid}/translate-local-preview/{segment_id}")
+def preview_local_translation(pid: str, segment_id: str, source: Literal["zho_Hans", "zho_Hant"] = "zho_Hans"):
+    project = json.loads(project_file(pid).read_text(encoding="utf-8"))
+    segments = project.get("segments", [])
+    match = next(((index, row) for index, row in enumerate(segments) if str(row.get("id")) == segment_id), None)
+    if match is None:
+        raise HTTPException(404, "Subtitle line not found")
+    index, row = match
+    text = str(row.get("original") or "").strip()
+    if not text:
+        raise HTTPException(400, "Chinese subtitle is empty")
+    current = str(row.get("translated") or "").strip()
+    segments[index] = {**row, "translated": ""}
+    line = PendingTranslation(index, row.get("id"), text, row.get("speaker"))
+    glossary = load_glossary()
+    suggestion = fixed_translation(text, glossary)
+    if suggestion is None:
+        references = wording_references(segments, [line], glossary)
+        previous, following, notes = dialogue_context(segments, [line], references)
+        try:
+            with LOCK:
+                suggestion = translate_chinese_to_khmer(
+                    text, previous, following, subtitle_terms(text, glossary), source=source,
+                    notes=notes, preferred=preferred_dialogue_model(),
+                )
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        except DialogueUnavailable as error:
+            raise HTTPException(502, str(error)) from error
+    return {"segment_id": segment_id, "original": text, "current": current,
+            "speaker": row.get("speaker") or "", "suggestion": suggestion}
 
 
 @router.post("/{pid}/translate-local-batch")
@@ -367,19 +450,23 @@ def translate_editor_batch(pid: str, body: EditorTranslationRequest):
                 if (draft and not output_problem(line.text, draft, terms[line.text])
                         and dialogue_markers_match(line.text, draft)
                         and all(compact(km) in compact(draft) for _, km in references[line.index])):
-                    answers[line] = draft
+                    answers[line] = preserve_dialogue_ending(line.text, draft)
         except (OSError, RuntimeError, ValueError, ImportError) as exc:
             fast_error = str(exc)
 
     resolved = []
     review = []
+    reviewed_line = None
     error = None
     # The editor can publish a quick prefix before asking the larger model to
     # finish the first pending cue. A checked draft never jumps over that cue.
     early_checkpoint = body.mode == "fast" or body.dialogue_pass == "draft"
     with LOCK:
-        if missing and body.mode == "dialogue" and body.dialogue_pass != "final":
-            answers.update(checked_contextual_lines(missing, segments, terms, body.source, references))
+        preferred = preferred_dialogue_model() if any(line not in answers for line in batch) else None
+        if missing and body.mode == "dialogue" and body.dialogue_pass != "final" and not preferred:
+            answers.update(checked_contextual_lines(
+                missing, segments, terms, body.source, references, first_group_only=early_checkpoint,
+            ))
         for line in batch:
             khmer = answers.get(line)
             if khmer is None:
@@ -390,10 +477,11 @@ def translate_editor_batch(pid: str, body: EditorTranslationRequest):
                     khmer = translate_chinese_to_khmer(
                         line.text, previous, following, terms[line.text],
                         quick=body.mode == "repair" and not needs_scene_translation(segments, line) and not references[line.index],
-                        source=body.source, notes=notes,
+                        source=body.source, notes=notes, preferred=preferred,
                     )
                 except ValueError as exc:
                     review.append({"index": line.index, "reason": str(exc)})
+                    reviewed_line = line
                     break
                 except DialogueUnavailable as exc:
                     reason = str(exc)
@@ -415,19 +503,24 @@ def translate_editor_batch(pid: str, body: EditorTranslationRequest):
     if project.get("video") != video:
         raise HTTPException(409, "The source video changed. Reopen the project.")
     rows = project.get("segments", [])
-    if len(changes) < len(resolved):
+    review_changed = reviewed_line is not None and next(
+        pending_translations(rows, reviewed_line.index, reviewed_line.index + 1), None,
+    ) != reviewed_line
+    if len(changes) < len(resolved) or review_changed:
         # A concurrent edit invalidated a cue and its in-memory context.
         # Start over from the changed position with fresh rows.
         review = []
+        reviewed_line = None
         error = None
-    checked = len(changes)
+    # Reviewed cues stay pending on disk, but this run can move past them.
+    checked = len(changes) + int(reviewed_line is not None)
     start = batch[checked].index if checked < len(batch) else (batch[-1].index + 1 if batch else body.start_index)
     next_line = next(pending_translations(rows, start, body.end_index), None)
     if next_line and not checked and batch and not review and error is None:
         checked = 1  # The editor can resume after a concurrent edit.
     return {
         "changes": changes, "checked": checked, "next_index": next_line.index if next_line else start,
-        "more": next_line is not None and not review and error is None,
+        "more": next_line is not None and (not review or reviewed_line is not None) and error is None,
         "remaining": sum(1 for _ in pending_translations(rows)),
         "retry": [], "review": review, "error": error,
     }
@@ -457,6 +550,7 @@ def translate_local_next(pid: str, body: TranslateRequest):
         error_message = None
         try:
             glossary = load_glossary() if groups else {}
+            preferred = preferred_dialogue_model() if groups else None
             references = wording_references(segments, pending, glossary)
             memory = consistent_translations(segments, pending)
             for batch in groups:
@@ -470,7 +564,7 @@ def translate_local_next(pid: str, body: TranslateRequest):
                 if not khmer:
                     previous, following, notes = dialogue_context(segments, [line], references)
                     khmer = translate_chinese_to_khmer(
-                        text, previous, following, terms, notes=notes,
+                        text, previous, following, terms, notes=notes, preferred=preferred,
                     )
                 project, saved = commit_translations(
                     file, video, batch, {text: khmer},

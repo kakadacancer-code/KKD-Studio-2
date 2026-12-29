@@ -31,7 +31,8 @@ def supports_studio(paths):
 
 def supports_current_tools(paths):
     return (supports_studio(paths) and "post" in paths.get("/api/projects/{pid}/dub-next/v3", {})
-            and "post" in paths.get("/api/projects/{pid}/translate-local-batch", {}))
+            and "post" in paths.get("/api/projects/{pid}/translate-local-batch", {})
+            and "post" in paths.get("/api/projects/{pid}/translate-local-preview/{segment_id}", {}))
 
 
 def jobs_running(projects):

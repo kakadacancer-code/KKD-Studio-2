@@ -1,0 +1,16 @@
+fastapi==0.162.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.33
+requests==2.34.2
+requests-toolbelt==1.0.0
+edge-tts==7.3.1
+av==18.1.0
+faster-whisper==1.2.1
+ctranslate2==4.8.5
+sentencepiece==0.2.3
+huggingface-hub==2.4.0
+google-genai==3.0.0
+python-dotenv==1.2.4
+ddgs==9.16.1
+yt-dlp==2026.10.26
+numpy==2.5.4

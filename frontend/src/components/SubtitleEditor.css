@@ -121,6 +121,27 @@
   resize: vertical;
 }
 
+.subtitle-translation p {
+  padding: 8px 10px;
+  background: #232b42;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+
+.subtitle-translation button {
+  margin: 4px 6px 0 0;
+  padding: 4px 8px;
+  color: #e7e9f6;
+  background: #292f47;
+  border: 1px solid #485275;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.subtitle-translation button:disabled {
+  opacity: 0.5;
+}
+
 .subtitle-time {
   display: flex;
   flex-direction: column;

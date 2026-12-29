@@ -29,7 +29,15 @@ type Props = {
   onTranslated: (changes: TranslationChange[]) => void;
 };
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+type TranslationSuggestion = {
+  segment_id: string;
+  original: string;
+  current: string;
+  speaker: string;
+  suggestion: string;
+};
 
 export default function SubtitleEditor({
   projectId,
@@ -46,6 +54,7 @@ export default function SubtitleEditor({
   const [busy, setBusy] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [message, setMessage] = useState("");
+  const [translationSuggestion, setTranslationSuggestion] = useState<TranslationSuggestion>();
 
   function edit(
     id: string,
@@ -81,6 +90,37 @@ export default function SubtitleEditor({
     }
 
     return data;
+  }
+
+  async function suggestKhmer(row: SubtitleSegment) {
+    setTranslationSuggestion(undefined);
+    if (drafts[row.id]?.original !== undefined || drafts[row.id]?.speaker !== undefined) {
+      setMessage("Save your Chinese dialogue and speaker edits to use them in the suggestion.");
+      return;
+    }
+    setBusy(true);
+    setMessage("Preparing a Khmer suggestion from the scene…");
+    try {
+      const saved = segments.find(segment => segment.id === row.id);
+      const suggestion: TranslationSuggestion = await send(
+        `/api/projects/${projectId}/translate-local-preview/${encodeURIComponent(row.id)}?source=${sourceLanguage}`,
+        "POST",
+      );
+      if (suggestion.original !== row.original.trim() || suggestion.speaker !== (row.speaker ?? "")
+        || suggestion.current !== (saved?.translated?.trim() ?? "")) {
+        throw new Error("The saved subtitle changed. Open the latest subtitles and try again.");
+      }
+      if (suggestion.suggestion === row.translated?.trim()) {
+        setMessage("The local model returned the same Khmer wording.");
+      } else {
+        setTranslationSuggestion(suggestion);
+        setMessage("");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function transcribe() {
@@ -418,7 +458,7 @@ export default function SubtitleEditor({
       </div>
 
       {message && (
-        <div className="subtitle-message">{message}</div>
+        <div className="subtitle-message" role="status">{message}</div>
       )}
 
       {rows.length === 0 ? (
@@ -436,8 +476,12 @@ export default function SubtitleEditor({
                 <span>Khmer Translation</span>
               </div>
 
-              {pageRows.map(
-                (row) => (
+              {pageRows.map(row => {
+                const suggestion = translationSuggestion?.segment_id === String(row.id)
+                  && translationSuggestion.original === row.original?.trim()
+                  && translationSuggestion.speaker === (row.speaker ?? "")
+                  ? translationSuggestion.suggestion : undefined;
+                return (
                   <div className="subtitle-row" key={row.id}>
                     <div className="subtitle-time">
                       <input
@@ -484,17 +528,32 @@ export default function SubtitleEditor({
                       }
                     />
 
-                    <textarea
-                      disabled={busy}
-                      value={row.translated}
-                      placeholder="Enter Khmer translation..."
-                      onChange={(event) =>
-                        edit(row.id, "translated", event.target.value)
-                      }
-                    />
+                    <div className="subtitle-translation">
+                      <textarea
+                        lang="km"
+                        disabled={busy}
+                        value={row.translated}
+                        placeholder="Enter Khmer translation..."
+                        onChange={(event) => edit(row.id, "translated", event.target.value)}
+                      />
+                      {suggestion ? (
+                        <>
+                          <p lang="km">{suggestion}</p>
+                          <button type="button" disabled={busy || translating} onClick={() => {
+                            edit(row.id, "translated", suggestion);
+                            setTranslationSuggestion(undefined);
+                            setMessage("Suggestion added. Click Save Subtitles to keep it.");
+                          }}>Use suggestion</button>
+                          <button type="button" disabled={busy} onClick={() => setTranslationSuggestion(undefined)}>Dismiss</button>
+                        </>
+                      ) : (
+                        <button type="button" disabled={busy || translating || !row.original?.trim()}
+                          onClick={() => void suggestKhmer(row)}>Suggest Khmer</button>
+                      )}
+                    </div>
                   </div>
-                )
-              )}
+                );
+              })}
             </div>
 
           )}</DialoguePages>

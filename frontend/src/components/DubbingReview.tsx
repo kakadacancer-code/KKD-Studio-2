@@ -9,7 +9,7 @@ import {
 import type { SubtitleSegment } from "./SubtitleEditor";
 import "./DubbingReview.css";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 type VoiceLine = SubtitleSegment & {
   audio?: string | null;

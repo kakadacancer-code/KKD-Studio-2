@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { SubtitleSegment } from "./SubtitleEditor";
 import "./GeminiTranslationPanel.css";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 type Suggestion = {
   index: number;

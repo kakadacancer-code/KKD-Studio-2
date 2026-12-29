@@ -221,6 +221,20 @@ SPOKEN_CUES = {
 AMBIGUOUS_REPLY = re.compile(r"(?:好[啊呀吧啦]?|行[啊了吧]?|是[啊呀吗嗎]?|是我|老[大二三]|老[东東]西|算了[吧]?|够了|夠了|没事|沒事|哼|唉|嗯)")
 OWE_A_FAVOR = re.compile(r"欠[^，。！？,.!?]{0,18}人情")
 CALM_DOWN = re.compile(r"消[气氣]|息怒")
+QUESTIONING_URGENCY = re.compile(r"急什[么麼]|[着著]什[么麼]急")
+MODEST_DENIAL = re.compile(r"我[哪怎](?:里|裡|[么麼])?敢")
+DIALOGUE_INTENTS = (
+    (QUESTIONING_URGENCY,
+     "‘急什么’是在问为什么着急或催促。催促的场景可用 ប្រញាប់អីម្ល៉េះ?"),
+    (re.compile(r"少[来來](?:这|這)一?套|[别別][来來](?:这|這)一?套"),
+     "‘少来这套’是在拒绝或拆穿对方的说辞，保留不耐烦的口气。"),
+    (re.compile(r"人情[^。！？]{0,12}[记記]|[记記][^。！？]{0,8}人情"),
+     "记下人情是不会忘记对方的帮助，可用 មិនភ្លេចគុណ 表达感激。"),
+    (re.compile(r"[真可][是还還]?[会會]挑[时時]候"),
+     "‘真会挑时候’可能是抱怨来得不巧。用上下文判断是真夸还是反话。"),
+    (MODEST_DENIAL,
+     "‘我哪敢’是说自己不敢，可能是在辩解或客气地否认。‘敢’是 ហ៊ាន。"),
+)
 EXPRESSIVE_DIALOGUE = re.compile(
     r"难道|難道|怎[么麼]可能|居然|竟然|才怪|[你您](?:没|沒)事[儿兒]?吧|"
     r"[别別]再|不要再|劳驾|勞駕|有[劳勞]|拜[托託]|您|老子|给我留着|給我留著"
@@ -233,10 +247,25 @@ ADDRESS = r"(?:លោក(?:ស្រី)?|អ្នក|ឯង|បង|អូន|�
 CHOICE_OF_ADDRESS = re.compile(ADDRESS + r"\s*[/／|]\s*" + ADDRESS)
 
 
+def preserve_dialogue_ending(source, khmer):
+    ending = DIALOGUE_END.search(source)
+    if not ending or khmer.endswith(("?", "!", "…", "...")):
+        return khmer
+    marks = ending[0]
+    if "?" in marks or "？" in marks:
+        return khmer
+    if "!" in marks or "！" in marks:
+        return khmer.rstrip("។៕. ") + "!"
+    if "…" in marks or marks.endswith("..."):
+        return khmer.rstrip("។៕. ") + "…"
+    return khmer
+
+
 def needs_dialogue_context(text):
     words = text.strip(" \t\n，,。.!！?？…")
     return bool(AMBIGUOUS_REPLY.fullmatch(words) or EXPRESSIVE_DIALOGUE.search(words)
-                or OWE_A_FAVOR.search(words) or CALM_DOWN.search(words) or CONTINUATION.search(words))
+                or OWE_A_FAVOR.search(words) or CALM_DOWN.search(words) or CONTINUATION.search(words)
+                or any(pattern.search(words) for pattern, _ in DIALOGUE_INTENTS))
 
 
 def continues_dialogue(previous, text):
@@ -302,6 +331,11 @@ def spoken_dialogue_problem(source, khmer):
         return "欠人情 means owing someone a favor. Keep the obligation social."
     if CALM_DOWN.search(source) and "ធ្វើឱ្យខ្លួនអ្នកសម្រាក" in compact(khmer):
         return "Use a natural request to calm down, such as សូមកុំខឹងអី."
+    if (QUESTIONING_URGENCY.search(source) and "ភ្ញាក់ផ្អើល" in compact(khmer)
+            and not re.search(r"[惊驚吓嚇]|意外", source)):
+        return "急什么 asks about being in a hurry or worrying. Use Khmer for urgency, such as ប្រញាប់អីម្ល៉េះ?"
+    if MODEST_DENIAL.search(source) and re.search(r"(?:មិន|អត់)ហ៊ុន", compact(khmer)):
+        return "For 敢 meaning dare, use the Khmer verb ហ៊ាន."
     return None
 
 
@@ -543,7 +577,8 @@ def checked_drafts(texts, source):
         to_check = {}
         for text, khmer, score, truncated in model_candidates(missing, source, scored=True):
             khmer = subtitle_text(khmer)
-            if truncated or output_problem(text, khmer) or score < CONTEXT_SCORE:
+            if (truncated or score < CONTEXT_SCORE or output_problem(text, khmer)
+                    or not dialogue_markers_match(text, khmer)):
                 answers[text] = None
             elif score < CHECK_SCORE:
                 to_check.setdefault(khmer, []).append(text)

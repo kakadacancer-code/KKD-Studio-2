@@ -1,15 +1,18 @@
 
 import json
+import logging
 import math
 import re
 import uuid
 from functools import lru_cache
 from pathlib import Path
 
+from faster_whisper import WhisperModel
+from faster_whisper.utils import download_model
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
+from huggingface_hub.errors import LocalEntryNotFoundError
 from pydantic import BaseModel, ConfigDict
-from faster_whisper import WhisperModel
 from project_activity import json_write_lock, write_json_file
 from services.voice_metadata import clear_voice, voice_key, voice_settings
 
@@ -17,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 PROJECTS = DATA / "projects"
 MEDIA = DATA / "media"
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/projects",
@@ -64,13 +68,28 @@ def save_project(project: dict):
     write_json_file(project_file(project["id"]), project)
 
 
+def complete_whisper_snapshot(path: Path) -> bool:
+    return (all((path / name).is_file() for name in ("config.json", "model.bin", "tokenizer.json"))
+            and any((path / name).is_file() for name in ("vocabulary.txt", "vocabulary.json")))
+
+
 @lru_cache(maxsize=2)
 def get_model(size: str):
-    return WhisperModel(
-        size,
-        device="cpu",
-        compute_type="int8",
-    )
+    try:
+        cached = Path(download_model(size, local_files_only=True))
+    except LocalEntryNotFoundError:
+        cached = None
+
+    if cached is None or not complete_whisper_snapshot(cached):
+        try:
+            cached = Path(download_model(size))
+        except Exception as error:
+            logger.warning("Could not download Whisper %s", size, exc_info=True)
+            raise HTTPException(503, f"Could not download the Whisper {size} model. Check the connection and retry.") from error
+        if not complete_whisper_snapshot(cached):
+            raise HTTPException(503, f"The Whisper {size} model download is incomplete. Try again when the model server is reachable.")
+
+    return WhisperModel(str(cached), device="cpu", compute_type="int8", local_files_only=True)
 
 
 @router.post("/{pid}/transcribe")

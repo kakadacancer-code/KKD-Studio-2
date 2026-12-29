@@ -2,6 +2,7 @@ import asyncio
 import fcntl
 import hashlib
 import json
+import socket
 import subprocess
 import sys
 import tempfile
@@ -291,6 +292,44 @@ class VoiceGenerationTest(unittest.TestCase):
                 self.assertEqual(batch["remaining"], 1)
             self.assertEqual(provider.call_count, 1)
             self.assertEqual(list(self.voices.iterdir()), [])
+
+    def test_temporary_dns_failure_retries_promptly(self):
+        self.distinct_lines(1)
+        host = SimpleNamespace(host="speech.platform.bing.com", port=443, ssl=True)
+        failure = retry.aiohttp.ClientConnectorError(host, socket.gaierror(socket.EAI_AGAIN, "Temporary failure"))
+
+        async def save(path, metadata=None):
+            Path(path).write_bytes(self.mp3)
+
+        with patch.object(retry, "OriginalCommunicate", side_effect=[failure, SimpleNamespace(save=save)]) as provider, \
+                patch.object(retry.asyncio, "sleep", new_callable=AsyncMock) as wait:
+            result = self.generate()
+
+        self.assertEqual((result["ready"], result["error"], provider.call_count), (1, None, 2))
+        wait.assert_awaited_once_with(retry.DNS_RETRY_DELAY)
+
+    def test_dns_outage_reports_host_and_retains_clips_for_resume(self):
+        self.distinct_lines(3)
+        key = dubbing.voice_key("សួស្តី 0", self.male, 0)
+        clip = self.voices / f"{key}.mp3"
+        clip.write_bytes(self.mp3)
+        host = SimpleNamespace(host="speech.platform.bing.com", port=443, ssl=True)
+        failure = retry.aiohttp.ClientConnectorError(host, socket.gaierror(socket.EAI_NONAME, "Name not known"))
+
+        async def save(path, metadata=None):
+            Path(path).write_bytes(self.mp3)
+
+        with patch.object(retry, "OriginalCommunicate", side_effect=failure) as provider, \
+                patch.object(retry.asyncio, "sleep", new_callable=AsyncMock) as wait:
+            stopped = self.generate()
+        self.assertIn(host.host, stopped["error"])
+        self.assertEqual((stopped["ready"], stopped["remaining"], provider.call_count), (1, 2, 1))
+        wait.assert_not_awaited()
+
+        with patch.object(retry, "OriginalCommunicate", return_value=SimpleNamespace(save=save)) as provider:
+            resumed = self.generate()
+        self.assertEqual((resumed["generated"], resumed["ready"], resumed["error"], provider.call_count), (2, 3, None, 2))
+        self.assertEqual(clip.read_bytes(), self.mp3)
 
     def test_provider_connection_limit_is_shared_across_simultaneous_saves(self):
         active = peak = 0

@@ -327,8 +327,17 @@ async def generate_voice_lines(project, lines, on_progress=None, on_audio_ready=
         if candidates:
             first = candidates[0]
             second = next((i for i in candidates if lines[i].key != lines[first].key), None)
-            probes.append(start_download(first, probe=second is not None))
-            if second is not None:
+            # Use the quick outage probe only for cues that have not already
+            # failed as probes. A user retry should get the normal four-attempt
+            # budget for those still-missing clips instead of stopping at the
+            # same two-empty-response threshold again.
+            probe_new_cues = (
+                second is not None
+                and lines[first].key not in last_tried
+                and lines[second].key not in last_tried
+            )
+            if probe_new_cues:
+                probes.append(start_download(first, probe=True))
                 # A silent first request should not hold up an otherwise healthy batch.
                 # During an outage, try at most two distinct cues before stopping.
                 await asyncio.wait([probes[0], first_empty], timeout=VOICE_FLUSH_SECONDS,
@@ -586,6 +595,21 @@ def render_revision(project):
 def render_dubbed(pid: str, body: RenderRequest):
     project = load_project(pid)
     revision = render_revision(project)
+    missing_voices = [
+        str(index + 1)
+        for index, row in enumerate(project.get("segments", []))
+        if str(row.get("translated") or "").strip() and not row.get("audio")
+    ]
+    if missing_voices:
+        shown = ", ".join(missing_voices[:20])
+        remaining = len(missing_voices) - 20
+        if remaining > 0:
+            shown += f", and {remaining} more"
+        raise HTTPException(
+            409,
+            "Generate Khmer voices for every translated subtitle before rendering. "
+            f"Missing voice clips: {shown}.",
+        )
     mix = ("separate" if body.mode == "separate" else "replace") if body.include_original_audio else "voice_only"
 
     try:

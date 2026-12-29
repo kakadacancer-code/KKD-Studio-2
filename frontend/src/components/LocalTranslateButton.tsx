@@ -21,7 +21,7 @@ const MAX_LINES = 1000;
 export default function LocalTranslateButton({
   projectId, video, source, rows, running, disabled, hasDrafts, saveDrafts, onRunning, onTranslated,
 }: Props) {
-  const [mode, setMode] = useState<TranslationMode>("fast");
+  const [mode, setMode] = useState<TranslationMode>("dialogue");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<TranslationChange>();
   const [stopping, setStopping] = useState(false);
@@ -133,8 +133,8 @@ export default function LocalTranslateButton({
     <div className="local-translation">
       <select aria-label="Khmer translation mode" value={mode} disabled={running || disabled}
         onChange={event => setMode(event.target.value as TranslationMode)}>
-        <option value="fast">Fast with dialogue checks</option>
         <option value="dialogue">Dialogue context for every line</option>
+        <option value="fast">Fast with dialogue checks</option>
       </select>
       <button type="button" className="primary" disabled={running || disabled} onClick={() => void translate()}>
         <Languages size={17} />

@@ -1,5 +1,6 @@
 import asyncio
 import math
+import socket
 import threading
 import time
 import uuid
@@ -16,6 +17,8 @@ OriginalCommunicate = edge_tts.Communicate
 MAX_VOICE_REQUESTS = 6
 REQUEST_TIMEOUT = 30
 MAX_COOLDOWN_WAIT = 60
+DNS_RETRY_DELAY = 2
+DNS_CONNECTOR_ERROR = getattr(aiohttp, "ClientConnectorDNSError", ())
 _connection_limits = WeakValueDictionary()
 _request_lock = threading.Lock()
 _next_request = 0.0
@@ -158,6 +161,17 @@ class RetryCommunicate:
                 return duration
 
             except Exception as error:
+                if isinstance(error, aiohttp.ClientConnectorError) and (
+                    isinstance(error, DNS_CONNECTOR_ERROR) or isinstance(error.os_error, socket.gaierror)
+                ):
+                    if attempt == 0 and error.os_error.errno == socket.EAI_AGAIN:
+                        await asyncio.sleep(DNS_RETRY_DELAY)
+                        continue
+                    raise RuntimeError(
+                        f"Studio could not look up {error.host} for Khmer voices. "
+                        "Check your internet connection or DNS and click Generate again to resume."
+                    ) from error
+
                 retryable = (
                     isinstance(
                         error,

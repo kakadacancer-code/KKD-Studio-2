@@ -20,6 +20,8 @@ class StudioLauncherTest(unittest.TestCase):
         paths["/api/projects/{pid}/dub-next/v2"] = {"post": {}}
         self.assertFalse(launcher.supports_current_tools(paths))
         paths["/api/projects/{pid}/dub-next/v3"] = {"post": {}}
+        self.assertFalse(launcher.supports_current_tools(paths))
+        paths["/api/projects/{pid}/translate-local-preview/{segment_id}"] = {"post": {}}
         self.assertTrue(launcher.supports_current_tools(paths))
 
     def test_relaunch_keeps_an_active_project_job_and_only_replaces_a_verified_owner(self):
@@ -32,7 +34,7 @@ class StudioLauncherTest(unittest.TestCase):
         self.enterContext(patch.object(launcher, "live_status", return_value="compatible"))
         self.enterContext(patch("builtins.print"))
         paths = {route: {method: {}} for route, method in launcher.REQUIRED_ROUTES.items()}
-        for route in ("translate-local-batch", "dub-next/v3"):
+        for route in ("translate-local-batch", "translate-local-preview/{segment_id}", "dub-next/v3"):
             paths["/api/projects/{pid}/" + route] = {"post": {}}
         schema = self.enterContext(patch.object(launcher.subprocess, "check_output", return_value=json.dumps(paths)))
         owner = self.enterContext(patch.object(launcher, "studio_process", side_effect=RuntimeError("Other launcher")))
@@ -55,7 +57,7 @@ class StudioLauncherTest(unittest.TestCase):
         self.enterContext(patch.object(launcher.os, "chdir"))
         self.enterContext(patch("builtins.print"))
         paths = {route: {method: {}} for route, method in launcher.REQUIRED_ROUTES.items()}
-        for route in ("translate-local-batch", "dub-next/v3"):
+        for route in ("translate-local-batch", "translate-local-preview/{segment_id}", "dub-next/v3"):
             paths["/api/projects/{pid}/" + route] = {"post": {}}
         self.enterContext(patch.object(launcher.subprocess, "check_output", return_value=json.dumps(paths)))
         self.enterContext(patch.object(launcher, "live_status", side_effect=["compatible", "stopped", "ready"]))

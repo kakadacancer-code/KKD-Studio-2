@@ -307,3 +307,10 @@ app.include_router(kkd_movie_browser_router)
 # KKD_LOCAL_TRANSLATION_ROUTE
 from local_translation_api import router as local_router
 app.include_router(local_router)
+
+
+# Production serves the Vite build from the same origin as the API. This keeps
+# browser requests and uploaded media on the deployed service rather than localhost.
+frontend_dist = ROOT.parent / "frontend" / "dist"
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

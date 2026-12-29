@@ -10,7 +10,7 @@ import {
 import type { SubtitleSegment } from "./SubtitleEditor";
 import { generateKhmerVoices, voiceBatchMessage } from "./khmerVoiceClient";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 export type SoundMix = "voice_only" | "replace" | "separate";
 export type DubbedOutputs = Partial<Record<SoundMix, string>>;
@@ -69,7 +69,7 @@ export default function DubbingPanel({
   function changeMix(next: SoundMix) {
     onMixChange(next);
     setMessage("");
-    if (!outputs[next] && ready && !busy) void render(next);
+    if (!outputs[next] && ready && !busy && !missingVoices) void render(next);
   }
 
   const speakers = useMemo(
@@ -90,6 +90,9 @@ export default function DubbingPanel({
 
   const ready = (segments as DubSegment[]).filter(
     (segment) => Boolean(segment.audio)
+  ).length;
+  const missingVoices = translated.filter(
+    (segment) => !segment.audio
   ).length;
 
   async function request(path: string, body: unknown) {
@@ -372,7 +375,7 @@ export default function DubbingPanel({
 
         <button
           className="primary export-action"
-          disabled={busy || !ready}
+          disabled={busy || !ready || missingVoices > 0}
           onClick={() => void render(mix)}
           style={{ width: "fit-content" }}
         >
@@ -384,6 +387,12 @@ export default function DubbingPanel({
 
           Render dubbed MP4
         </button>
+
+        {missingVoices > 0 && (
+          <p className="hint">
+            {missingVoices} translated dialogue {missingVoices === 1 ? "line is" : "lines are"} missing a Khmer voice. Generate all voices before rendering.
+          </p>
+        )}
 
         {/* STATUS MESSAGE */}
 

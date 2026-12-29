@@ -135,7 +135,8 @@ export async function generateKhmerVoices(
   projectId: string, settings: VoiceSettings, onRows: VoiceUpdate, onStatus: (message: string) => void = () => {},
 ): Promise<VoiceBatch> {
   const started = performance.now();
-  const path = "http://localhost:8000/api/projects/" + encodeURIComponent(projectId) + "/dub-next";
+  const api = import.meta.env.DEV ? "http://localhost:8000" : "";
+  const path = api + "/api/projects/" + encodeURIComponent(projectId) + "/dub-next";
   const start = () => postVoiceBatch(path + "/v3", { ...settings, limit: 100 });
   let response: Response;
   try {

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import "./MultiPlatformSearch.css";
 
-const API = "http://127.0.0.1:8000";
+const API = import.meta.env.DEV ? "http://127.0.0.1:8000" : "";
 
 const PLATFORMS = [
   { id: "all", name: "All Platforms", domain: "" },

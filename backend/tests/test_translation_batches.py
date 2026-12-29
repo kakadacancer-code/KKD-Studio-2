@@ -32,6 +32,7 @@ class TranslationBatchTest(unittest.TestCase):
         local.compact_dialogue_group.cache_clear()
         self.addCleanup(local.compact_dialogue_group.cache_clear)
         self.enterContext(patch.object(local, "_compact_retry_at", 0.0))
+        self.enterContext(patch.object(local, "installed_dialogue_model", return_value=None))
         checks._draft_cache.clear()
         self.addCleanup(checks._draft_cache.clear)
 
@@ -127,6 +128,42 @@ class TranslationBatchTest(unittest.TestCase):
     def editor_batch(self, **fields):
         return local.translate_editor_batch(self.pid, local.EditorTranslationRequest(**fields))
 
+    def test_dialogue_prefers_the_new_installed_model_for_all_cues(self):
+        self.project(["我明天回家。", "你少来这套！"])
+        with patch.object(local, "preferred_dialogue_model", return_value=local.PREFERRED_MODEL), \
+                patch.object(local, "checked_contextual_lines") as compact, \
+                patch.object(local, "ollama_response", side_effect=["ស្អែកខ្ញុំត្រឡប់ទៅផ្ទះ។", "កុំមកនិយាយបែបហ្នឹងអី!"]) as ollama:
+            result = self.editor_batch(mode="dialogue")
+
+        self.assertEqual([change["index"] for change in result["changes"]], [0, 1])
+        compact.assert_not_called()
+        self.assertEqual([call.args[0] for call in ollama.call_args_list], [local.PREFERRED_MODEL] * 2)
+        self.assertIn("不耐烦", ollama.call_args.args[1])
+
+    def test_local_preview_retries_a_mistranslated_tone_without_changing_the_subtitle(self):
+        self.project(["等一下，你别走。", "你急什么？", "我还没说完呢。"])
+        project = json.loads(self.path.read_bytes())
+        project["segments"][1].update(translated="អ្នកភ្ញាក់ផ្អើលអី?", audio="keep.mp3", speaker="B")
+        self.path.write_text(json.dumps(project))
+        before = self.path.read_bytes()
+
+        with patch.object(local, "ollama_response", side_effect=["អ្នកភ្ញាក់ផ្អើលអី?", "ប្រញាប់អីម្ល៉េះ?"]) as ollama:
+            result = local.preview_local_translation(self.pid, "1")
+
+        self.assertEqual(result["suggestion"], "ប្រញាប់អីម្ល៉េះ?")
+        self.assertEqual(result["current"], "អ្នកភ្ញាក់ផ្អើលអី?")
+        self.assertIn("我还没说完呢。", ollama.call_args_list[0].args[1])
+        self.assertIn("本句说话人：B", ollama.call_args_list[0].args[1])
+        self.assertIn("urgency", ollama.call_args_list[1].args[1])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_transcription_placeholder_is_not_a_confirmed_speaker(self):
+        segments = [{"original": text, "speaker": "Speaker 1"} for text in ("是谁？", "是我。", "快进来！")]
+        line = offline.PendingTranslation(1, "1", "是我。", "Speaker 1")
+        self.assertNotIn("说话人", local.dialogue_context(segments, [line], {})[2])
+        segments[0]["speaker"] = "Speaker 2"
+        self.assertIn("上文说话人：Speaker 2", local.dialogue_context(segments, [line], {})[2])
+
     def test_editor_returns_only_saved_changes_and_resumes_after_a_doubtful_line(self):
         self.glossary.write_text(json.dumps({"你好": "សួស្តី", "再见": "លាហើយ"}))
         self.project(["早安", "你好", "票价20元", "早安", "再见"])
@@ -206,14 +243,15 @@ class TranslationBatchTest(unittest.TestCase):
             options = {
                 "令牌": ("ប្លាស្ទិក", -0.95, False), "好饿": ("ឃ្លាន", -0.85, False),
                 "门": ("ទ្វារ", -0.45, False), "长对白": ("អរគុណ", -0.5, True),
+                "你开门": ("ខ្ញុំបើកទ្វារ។", -0.95, False),
             }
             return ((text, *options[text]) for text in texts)
 
-        texts = ["令牌", "好饿", "门", "长对白", "门"]
+        texts = ["令牌", "好饿", "门", "长对白", "你开门", "门"]
         with patch.object(checks, "cached_model_path"), patch.object(checks, "model_candidates", side_effect=generate) as infer:
             result = checks.checked_drafts(texts, "zho_Hans")
-            self.assertEqual(result, {"令牌": None, "好饿": "ឃ្លាន", "门": "ទ្វារ", "长对白": None})
-            self.assertEqual(infer.call_args_list[0].args[0], texts[:4])
+            self.assertEqual(result, {"令牌": None, "好饿": "ឃ្លាន", "门": "ទ្វារ", "长对白": None, "你开门": None})
+            self.assertEqual(infer.call_args_list[0].args[0], texts[:-1])
             self.assertEqual(checks.checked_drafts(texts, "zho_Hans"), result)
             self.assertEqual(infer.call_count, 2)
             self.assertEqual(checks.checked_drafts(texts, "zho_Hant"), result)
@@ -248,6 +286,48 @@ class TranslationBatchTest(unittest.TestCase):
         self.assertEqual((review["changes"], review["review"][0]["index"]), ([], 3))
         self.assertEqual(json.loads(self.path.read_text())["segments"][3]["translated"], "")
 
+    def test_editor_retries_a_truncated_dialogue_line_before_saving(self):
+        self.project(["我明天回家"])
+        complete = "ខ្ញុំនឹងត្រឡប់ទៅផ្ទះថ្ងៃស្អែក។"
+        replies = iter([
+            {"done_reason": "length", "message": {"content": "ខ្ញុំនឹងត្រឡប់"}},
+            {"done_reason": "stop", "message": {"content": complete}},
+        ])
+
+        def reply(request, timeout):
+            return io.BytesIO(json.dumps(next(replies)).encode())
+
+        with patch.object(local, "MODEL", "test-dialogue"), \
+                patch.object(local.urllib.request, "urlopen", side_effect=reply) as ollama:
+            result = self.editor_batch(mode="dialogue", dialogue_pass="final")
+
+        requests = [json.loads(call.args[0].data) for call in ollama.call_args_list]
+        self.assertEqual(requests[0]["messages"], requests[1]["messages"])
+        self.assertGreater(requests[1]["options"]["num_predict"], requests[0]["options"]["num_predict"])
+        self.assertEqual([change["translated"] for change in result["changes"]], [complete])
+        self.assertEqual((result["remaining"], result["review"]), (0, []))
+
+    def test_editor_advances_past_a_line_that_still_needs_review(self):
+        self.project(["我明天回家", "你好"])
+        incomplete = {"done_reason": "length", "message": {"content": "ខ្ញុំនឹងត្រឡប់"}}
+
+        def reply(request, timeout):
+            return io.BytesIO(json.dumps(incomplete).encode())
+
+        with patch.object(local, "MODEL", "test-dialogue"), \
+                patch.object(local, "checked_drafts", return_value={"我明天回家": None}), \
+                patch.object(local.urllib.request, "urlopen", side_effect=reply) as ollama:
+            first = self.editor_batch(limit=1)
+            second = self.editor_batch(start_index=first["next_index"], limit=1)
+            retry = self.editor_batch(mode="dialogue", dialogue_pass="final", end_index=1)
+
+        self.assertEqual(ollama.call_count, 4)
+        self.assertEqual((first["changes"], first["checked"], first["next_index"], first["more"]), ([], 1, 1, True))
+        self.assertEqual(first["review"][0]["index"], 0)
+        self.assertEqual(([change["index"] for change in second["changes"]], second["remaining"]), ([1], 1))
+        self.assertEqual((retry["checked"], retry["more"], retry["remaining"]), (1, False, 1))
+        self.assertEqual(json.loads(self.path.read_text())["segments"][0]["translated"], "")
+
     def test_editor_preserves_concurrent_changes_and_stops_on_replaced_video(self):
         self.project(["天亮了", "天黑了"])
 
@@ -270,6 +350,8 @@ class TranslationBatchTest(unittest.TestCase):
         self.assertFalse(checks.literal_cue("再来！"))
         self.assertEqual(checks.subtitle_text("\u200bឈប់ \n ។ "), "ឈប់។")
         self.assertEqual(checks.subtitle_text("មិនចាំបាច់ទេ، រថភ្លើងមកហើយ។"), "មិនចាំបាច់ទេ, រថភ្លើងមកហើយ។")
+        self.assertEqual(checks.preserve_dialogue_ending("我还有话要说……", "ខ្ញុំនៅមានរឿងត្រូវនិយាយ។"),
+                         "ខ្ញុំនៅមានរឿងត្រូវនិយាយ…")
         self.assertIsNone(checks.output_problem("编号A12，费用1,000", "លេខ A១២ តម្លៃ ១០០០"))
         self.assertIsNotNone(checks.output_problem("编号A12", "លេខ B១២"))
         self.assertIsNotNone(checks.output_problem("气温-5", "សីតុណ្ហភាព ៥"))
@@ -381,7 +463,8 @@ class TranslationBatchTest(unittest.TestCase):
 
     def test_staged_dialogue_saves_checked_lines_then_finishes_only_pending_lines(self):
         self.project(["我去開門", "早點回家", "明天再說", "明天見"])
-        def verified(lines, segments, terms, source, references):
+        def verified(lines, segments, terms, source, references, *, first_group_only):
+            self.assertTrue(first_group_only)
             return {lines[0]: "ខ្ញុំទៅបើកទ្វារ។"}
         with patch.object(local, "checked_contextual_lines", side_effect=verified) as compact, \
                 patch.object(local, "translate_chinese_to_khmer", return_value="ស្អែកចាំនិយាយគ្នា។") as large:
@@ -398,8 +481,21 @@ class TranslationBatchTest(unittest.TestCase):
             self.assertEqual(([c["index"] for c in second["changes"]], second["remaining"]), ([2], 1))
             compact.assert_called_once()
             large.assert_called_once_with("明天再說", "記得早點回家", "明天見", (), quick=False, source="zho_Hant",
-                                          notes="上文已有译文：ឆាប់ត្រឡប់មកផ្ទះ។")
+                                          notes="上文已有译文：ឆាប់ត្រឡប់មកផ្ទះ។", preferred=None)
             self.assertEqual(json.loads(self.path.read_text())["segments"][1]["audio"], "keep.mp3")
+
+    def test_staged_dialogue_resolves_a_context_sensitive_cue_before_drafting_later_lines(self):
+        self.project(["您先坐！", "外面很冷", "他们在说话"])
+        with patch.dict(local.os.environ), patch.object(local, "cached_model_path") as verifier, \
+                patch.object(local, "ollama_response", return_value="សូមលោកអង្គុយសិន។") as ollama:
+            local.os.environ.pop("KKD_LOCAL_MODEL", None)
+            result = self.editor_batch(mode="dialogue", dialogue_pass="draft", limit=3)
+
+        verifier.assert_not_called()
+        ollama.assert_called_once()
+        self.assertGreater(ollama.call_args.args[2], local.line_token_budget("您先坐！"))
+        self.assertEqual([change["translated"] for change in result["changes"]], ["សូមលោកអង្គុយសិន!"])
+        self.assertEqual((result["next_index"], result["more"]), (1, True))
 
     def test_context_uses_configured_model_or_large_model_when_verifier_is_missing(self):
         self.project(["她打算回家", "她打算买票"])
