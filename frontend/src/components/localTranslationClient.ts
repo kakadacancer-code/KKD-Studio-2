@@ -57,7 +57,13 @@ export function createTranslationClient(options: {
   onSync: (changes: TranslationChange[]) => void; onNotice: (text: string) => void;
 }) {
   const { projectId, video, source, signal, onSync, onNotice } = options;
-  const api = import.meta.env.DEV ? "http://localhost:8000" : "";
+  const api = (() => {
+    try {
+      return import.meta.env.DEV ? "http://localhost:8000" : "";
+    } catch {
+      return "http://localhost:8000";
+    }
+  })();
   const base = api + "/api/projects/" + encodeURIComponent(projectId);
   const post = (body: unknown): RequestInit => ({
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,

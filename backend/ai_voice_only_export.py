@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import av
 import numpy as np
 from services.stem_separation import separate_stems
+from services.voice_gender import segment_gender, voice_for_gender
 from services.voice_metadata import voice_key, voice_settings
 from voice_fit_service import tempo_chain, tempo_factors
 
@@ -156,6 +157,9 @@ def write_voice_track(project, duration, destination, *, require_voice_keys=Fals
     for number, row in enumerate(project.get("segments", []), 1):
         if not row.get("audio"):
             continue  # Partial voice previews are supported.
+        gender = segment_gender(project, row)
+        if gender and row.get("voice") != voice_for_gender(gender):
+            raise ValueError(f"Regenerate the voice for subtitle {number} with the matching character voice.")
         # Older voice-only projects can have untagged audio. Verify every tagged clip.
         if row.get("tts_key") or (require_voice_keys and row.get("original")):
             if row.get("tts_key") != voice_key(*voice_settings(row)):

@@ -1,14 +1,288 @@
-:root {
-  color-scheme: dark;
-  font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
-  color: #f5f6fc;
-  background: #0b0f19;
-  font-synthesis: none;
-  -webkit-font-smoothing: antialiased;
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --color-bg: #050912;
+  --color-bg-soft: #0a1120;
+  --color-panel: #0f182b;
+  --color-panel-2: #14213a;
+  --color-panel-3: #1b2d4d;
+  --color-line: rgba(148, 163, 184, 0.16);
+  --color-line-strong: rgba(148, 163, 184, 0.3);
+  --color-text: #f1f5ff;
+  --color-text-soft: #c7d3ea;
+  --color-muted: #93a2c0;
+
+  --color-accent: #8b5cf6;
+  --color-accent-2: #22d3ee;
+  --color-accent-blue: #5b8cff;
+  --color-accent-pink: #f472b6;
+  --color-accent-orange: #fb923c;
+  --color-accent-soft: rgba(124, 92, 255, 0.16);
+
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  --shadow-sm: 0 4px 16px rgba(2, 6, 18, 0.28);
+  --shadow-md: 0 16px 40px rgba(2, 6, 18, 0.42);
+
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --grad-primary: linear-gradient(115deg, #8b5cf6, #5b8cff 38%, #22d3ee 72%, #a855f7 100%);
+  --grad-ai: linear-gradient(115deg, #c084fc, #6366f1 35%, #0ea5e9 68%, #2dd4bf 100%);
+  --grad-warm: linear-gradient(115deg, #f59e0b, #fb7185 48%, #e879f9 100%);
+  --grad-cool: linear-gradient(115deg, #2dd4bf, #38bdf8 50%, #818cf8 100%);
+  --grad-pink: linear-gradient(115deg, #f472b6, #c084fc 50%, #60a5fa 100%);
+
+  --glow-primary: 0 10px 28px rgba(99, 102, 241, 0.38), 0 0 22px rgba(34, 211, 238, 0.2);
+  --glow-warm: 0 10px 28px rgba(251, 113, 133, 0.34), 0 0 22px rgba(251, 191, 36, 0.22);
+  --glow-cool: 0 10px 28px rgba(45, 212, 191, 0.32), 0 0 22px rgba(56, 189, 248, 0.22);
+  --glow-pink: 0 10px 28px rgba(244, 114, 182, 0.32), 0 0 22px rgba(168, 85, 247, 0.22);
+
+  --header-height: 68px;
+  --workspace-bar-height: 58px;
 }
-* { box-sizing: border-box; }
-body, p { margin: 0; }
-button, input, textarea, select { font: inherit; }
-button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 3px solid #9de8ff; outline-offset: 3px; }
-input[type="range"], input[type="checkbox"] { accent-color: #a98bff; }
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    color: var(--color-text);
+    background: var(--color-bg);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html {
+    min-height: 100%;
+    background: var(--color-bg);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font: 15px/1.55 var(--font-sans);
+    color: var(--color-text);
+    background:
+      radial-gradient(900px 540px at 84% -8%, rgba(124, 92, 255, 0.2), transparent 62%),
+      radial-gradient(820px 460px at 4% 18%, rgba(34, 211, 238, 0.11), transparent 60%),
+      radial-gradient(860px 500px at 72% 110%, rgba(244, 114, 182, 0.1), transparent 62%),
+      var(--color-bg);
+    background-size: 140% 140%, 130% 130%, 140% 140%, 100% 100%;
+    animation: kkd-bg-drift 26s ease-in-out infinite alternate;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  input,
+  select,
+  textarea {
+    color: inherit;
+  }
+
+  ::selection {
+    background: rgba(139, 92, 246, 0.45);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+  }
+
+  input[type="range"],
+  input[type="checkbox"] {
+    accent-color: #a78bfa;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3a4d70 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #4f46e5, #0ea5e9) border-box;
+    background-clip: content-box;
+    opacity: 0.8;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #8b5cf6, #22d3ee) border-box;
+    background-clip: content-box;
+  }
+}
+
+@keyframes kkd-gradient-pan {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes kkd-bg-drift {
+  0% {
+    background-position: 0% 0%, 100% 100%, 50% 100%, 0 0;
+  }
+  100% {
+    background-position: 100% 55%, 0% 45%, 20% 55%, 0 0;
+  }
+}
+
+@keyframes kkd-sheen-loop {
+  0%,
+  58% {
+    transform: translateX(-170%) skewX(-18deg);
+    opacity: 0;
+  }
+  68% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(300%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes kkd-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+@keyframes kkd-sparkle {
+  0%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+    opacity: 1;
+  }
+  50% {
+    scale: 1.18;
+    rotate: 18deg;
+    opacity: 0.85;
+  }
+}
+
+@keyframes kkd-pulse-glow {
+  0%,
+  100% {
+    box-shadow: var(--glow-primary);
+  }
+  50% {
+    box-shadow: 0 14px 36px rgba(99, 102, 241, 0.52), 0 0 34px rgba(34, 211, 238, 0.34);
+  }
+}
+
+@keyframes kkd-pulse-glow-warm {
+  0%,
+  100% {
+    box-shadow: var(--glow-warm);
+  }
+  50% {
+    box-shadow: 0 14px 36px rgba(251, 113, 133, 0.46), 0 0 34px rgba(251, 191, 36, 0.34);
+  }
+}
+
+@keyframes kkd-pulse-dot {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 1.4;
+    opacity: 0.72;
+  }
+}
+
+@keyframes kkd-pulse-line {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes kkd-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes kkd-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes kkd-progress-stripes {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

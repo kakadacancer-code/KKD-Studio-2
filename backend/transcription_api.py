@@ -14,6 +14,7 @@ from fastapi.responses import PlainTextResponse
 from huggingface_hub.errors import LocalEntryNotFoundError
 from pydantic import BaseModel, ConfigDict
 from project_activity import json_write_lock, write_json_file
+from services.voice_gender import reconcile_genders, sync_project_genders
 from services.voice_metadata import clear_voice, voice_key, voice_settings
 
 ROOT = Path(__file__).resolve().parent
@@ -36,6 +37,7 @@ class Subtitle(BaseModel):
     original: str
     translated: str = ""
     speaker: str = "Speaker 1"
+    gender: str | None = None
     voice: str = "km-KH-PisethNeural"
     audio: str | None = None
     tts_key: str | None = None
@@ -61,7 +63,9 @@ def project_file(pid: str):
 
 def load_project(pid: str):
     path = project_file(pid)
-    return json.loads(path.read_text(encoding="utf-8"))
+    project = json.loads(path.read_text(encoding="utf-8"))
+    sync_project_genders(project)
+    return project
 
 
 def save_project(project: dict):
@@ -139,6 +143,7 @@ def transcribe_video(
                 "original": text,
                 "translated": "",
                 "speaker": "Speaker 1",
+                "gender": "male",
                 "voice": "km-KH-PisethNeural",
             })
 
@@ -147,6 +152,7 @@ def transcribe_video(
             if current.get("video") != video or current.get("segments") != project.get("segments"):
                 raise HTTPException(409, "The video or subtitles changed during transcription. Retry to use the edits.")
             current["segments"] = result
+            current.pop("speaker_genders", None)
             save_project(current)
 
         return {
@@ -186,22 +192,32 @@ def update_subtitles(
         for subtitle in body.segments:
             old = previous.get(subtitle.id) or {}
             row = subtitle.model_dump()
+            # Keep legacy rows without gender metadata exactly as they were.
+            if "gender" not in subtitle.model_fields_set and "gender" not in old:
+                row.pop("gender", None)
             # Editing dialogue or timing does not require resending generated metadata.
             for key in old.keys() - subtitle.model_fields_set:
                 row[key] = old[key]
+            result.append(row)
+        project["segments"] = result
+        try:
+            reconcile_genders(project, result, previous)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        for row in result:
             if row.get("audio"):
                 settings = voice_settings(row)
                 if row.get("tts_key"):
                     stale = row["tts_key"] != voice_key(*settings)
                 else:
+                    old = previous.get(str(row.get("id"))) or {}
                     stale = old.get("audio") == row["audio"] and voice_settings(old) != settings
                 if stale:
                     clear_voice(row)
-            result.append(row)
         project["segments"] = result
         save_project(project)
 
-    return {"segments": result}
+    return {"segments": result, "speaker_genders": project.get("speaker_genders") or {}}
 
 
 def srt_time(value: float):

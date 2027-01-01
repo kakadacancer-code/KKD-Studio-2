@@ -1,9 +1,17 @@
+import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from dubbing_api import create_voice, load_project
+import dubbing_api as dubbing
+from project_activity import json_write_lock
+from services.voice_gender import (
+    segment_gender,
+    set_speaker_gender,
+    sync_project_genders,
+    voice_for_gender,
+)
 
 router = APIRouter(
     prefix="/api/projects",
@@ -16,6 +24,8 @@ class VoiceSettings(BaseModel):
         "km-KH-PisethNeural",
         "km-KH-SreymomNeural",
     ] = "km-KH-PisethNeural"
+
+    gender: Literal["female", "male"] | None = None
 
     rate: int = Field(
         default=0,
@@ -30,43 +40,68 @@ async def regenerate_dialogue_line(
     segment_id: str,
     settings: VoiceSettings,
 ):
+    if not re.fullmatch(r"[0-9a-f]{12}", pid):
+        raise HTTPException(400, "Invalid project ID")
+
     # Reuse the existing project ID validation.
-    project = load_project(pid)
-    segments = project.get("segments", [])
+    with json_write_lock(dubbing.PROJECTS / f"{pid}.json"):
+        project = dubbing.load_project(pid)
+        segments = project.get("segments", [])
 
-    segment = next(
-        (
-            item
-            for item in segments
-            if item.get("id") == segment_id
-        ),
-        None,
-    )
-
-    if segment is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Dialogue segment not found",
+        segment = next(
+            (
+                item
+                for item in segments
+                if item.get("id") == segment_id
+            ),
+            None,
         )
 
-    translation = str(
-        segment.get("translated") or ""
-    ).strip()
+        if segment is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Dialogue segment not found",
+            )
 
-    if not translation:
-        raise HTTPException(
-            status_code=400,
-            detail="Translate this dialogue to Khmer first",
-        )
+        translation = str(
+            segment.get("translated") or ""
+        ).strip()
+
+        if not translation:
+            raise HTTPException(
+                status_code=400,
+                detail="Translate this dialogue to Khmer first",
+            )
+
+        if settings.gender:
+            try:
+                set_speaker_gender(
+                    project,
+                    settings.gender,
+                    segment_id=segment_id,
+                )
+            except KeyError as error:
+                raise HTTPException(404, str(error).strip("'")) from error
+            except ValueError as error:
+                raise HTTPException(400, str(error)) from error
+            sync_project_genders(project)
+            dubbing.save_project(project)
+            segment = next(
+                item for item in project["segments"]
+                if item.get("id") == segment_id
+            )
+
+    gender = segment_gender(project, segment)
+    voice = voice_for_gender(gender) if gender else settings.voice
 
     try:
         # This function saves the generated MP3,
         # voice selection, rate and duration
         # inside the existing project.
-        project, segment = await create_voice(
+        project, segment = await dubbing.create_voice(
             project,
             segment,
-            settings.voice,
+            voice,
             settings.rate,
         )
 
@@ -83,6 +118,7 @@ async def regenerate_dialogue_line(
         "message": "Voice generated successfully",
         "segment": segment,
         "segments": project["segments"],
+        "speaker_genders": project.get("speaker_genders") or {},
     }
 
 
@@ -152,6 +188,7 @@ def auto_fit_voice_line(pid: str, segment_id: str):
     project = _fit_json.loads(
         project_file.read_text(encoding="utf-8")
     )
+    sync_project_genders(project)
 
     segment = next(
         (
@@ -285,6 +322,7 @@ def auto_fit_voice_line(pid: str, segment_id: str):
         "speed": round(ratio, 3),
         "segment": segment,
         "segments": project["segments"],
+        "speaker_genders": project.get("speaker_genders") or {},
     }
 
 

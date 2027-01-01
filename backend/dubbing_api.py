@@ -21,6 +21,14 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from ai_voice_only_export import export_soundtrack
 from project_activity import json_write_lock, write_json_file
+from services.voice_gender import (
+    GENDER_VOICES,
+    SUPPORTED_VOICES,
+    segment_gender,
+    set_speaker_gender,
+    speaker_label,
+    sync_project_genders,
+)
 from services.voice_metadata import voice_key, voice_settings
 
 
@@ -34,10 +42,7 @@ router = APIRouter(
     tags=["AI Dubbing"],
 )
 
-VOICES = {
-    "km-KH-PisethNeural",
-    "km-KH-SreymomNeural",
-}
+VOICES = set(SUPPORTED_VOICES)
 
 
 VOICE_WORKERS = MAX_VOICE_REQUESTS
@@ -71,6 +76,12 @@ class RenderRequest(BaseModel):
     mode: str = "duck"
 
 
+class GenderUpdate(BaseModel):
+    gender: str
+    speaker: str | None = None
+    segment_id: str | None = None
+
+
 def load_project(pid):
     if not re.fullmatch(r"[0-9a-f]{12}", pid):
         raise HTTPException(400, "Invalid project ID")
@@ -80,9 +91,11 @@ def load_project(pid):
     if not path.is_file():
         raise HTTPException(404, "Project not found")
 
-    return json.loads(
+    project = json.loads(
         path.read_text(encoding="utf-8")
     )
+    sync_project_genders(project)
+    return project
 
 
 def save_project(project):
@@ -157,8 +170,13 @@ def attach_clips(project, lines, clips):
             segment = project["segments"][line.index]
             row = rows[line.index] if line.index < len(rows) else None
             if (current.get("video") != project.get("video") or row is None or row.get("id") != segment["id"]
-                    or (row.get("speaker") or "Speaker 1") != (segment.get("speaker") or "Speaker 1")):
+                    or speaker_label(row) != speaker_label(segment)
+                    or segment_gender(current, row) != segment_gender(project, segment)):
                 error = "The dialogue changed during voice generation. Retry with the saved settings."
+                break
+            expected_gender = segment_gender(current, row)
+            if expected_gender and line.voice != GENDER_VOICES[expected_gender]:
+                error = "The character gender changed during voice generation. Retry to use the correct voice."
                 break
             if voice_settings(row) != voice_settings(segment) or row.get("audio") != segment.get("audio"):
                 if row.get("tts_key") == line.key and voice_ready(pid, row, line.voice, line.rate):
@@ -197,7 +215,8 @@ def cache_finished_downloads(project, lines, clips):
                 continue
             row = current["segments"][line.index]
             old = project["segments"][line.index]
-            if (row.get("id") != old.get("id") or row.get("speaker") != old.get("speaker")
+            if (row.get("id") != old.get("id") or speaker_label(row) != speaker_label(old)
+                    or segment_gender(current, row) != segment_gender(project, old)
                     or voice_settings(row) != voice_settings(old) or row.get("audio") != old.get("audio")):
                 continue
             if cached_voice_duration(clip.path) is None:
@@ -434,6 +453,10 @@ async def generate_voice_lines(project, lines, on_progress=None, on_audio_ready=
 
 
 async def create_voice(project, segment, voice, rate, *, index=None):
+    gender = segment_gender(project, segment)
+    if gender:
+        # A line's character gender is authoritative over any stale client voice.
+        voice = GENDER_VOICES[gender]
     if index is None:
         index = project["segments"].index(segment)
     line = voice_line(index, segment, voice, rate)
@@ -444,9 +467,15 @@ async def create_voice(project, segment, voice, rate, *, index=None):
     return current, current["segments"][index]
 
 
-def requested_voice(segment, body):
+def requested_voice(project, segment, body):
     _, saved_voice, saved_rate = voice_settings(segment)
-    voice = body.voices.get(segment.get("speaker") or "Speaker 1", saved_voice)
+    gender = segment_gender(project, segment)
+    if gender:
+        # Character gender is authoritative. A stale client cannot assign the
+        # opposite-gender voice to this line.
+        voice = GENDER_VOICES[gender]
+    else:
+        voice = body.voices.get(speaker_label(segment), saved_voice)
     return voice, saved_rate if body.rate is None else body.rate
 
 
@@ -470,6 +499,36 @@ async def generate_next_voices(pid: str, body: DubRequest):
         return await generate_voice_batch(pid, body)
 
 
+@router.put("/{pid}/gender")
+def update_speaker_gender(pid: str, body: GenderUpdate):
+    if not re.fullmatch(r"[0-9a-f]{12}", pid):
+        raise HTTPException(400, "Invalid project ID")
+    path = PROJECTS / f"{pid}.json"
+    if not path.is_file():
+        raise HTTPException(404, "Project not found")
+    with json_write_lock(path):
+        project = load_project(pid)
+        try:
+            changed = set_speaker_gender(
+                project,
+                body.gender,
+                speaker=body.speaker,
+                segment_id=body.segment_id,
+            )
+        except KeyError as error:
+            raise HTTPException(404, str(error).strip("'")) from error
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        sync_project_genders(project)
+        save_project(project)
+    return {
+        "gender": body.gender,
+        "changed": changed,
+        "speaker_genders": project.get("speaker_genders") or {},
+        "segments": project.get("segments", []),
+    }
+
+
 async def generate_voice_batch(pid, body, on_progress=None, on_audio_ready=None, on_retry=None):
     project = load_project(pid)
     video = project.get("video")
@@ -480,7 +539,7 @@ async def generate_voice_batch(pid, body, on_progress=None, on_audio_ready=None,
     for index, segment in enumerate(project.get("segments", [])):
         if not str(segment.get("translated") or "").strip():
             continue
-        voice, rate = requested_voice(segment, body)
+        voice, rate = requested_voice(project, segment, body)
         if not voice_ready(pid, segment, voice, rate):
             try:
                 lines.append(voice_line(index, segment, voice, rate))
@@ -501,7 +560,7 @@ async def generate_voice_batch(pid, body, on_progress=None, on_audio_ready=None,
     if project.get("video") != video:
         raise HTTPException(409, "The source video changed. Reopen the project to generate voices.")
     rows = project.get("segments", [])
-    ready = sum(voice_ready(pid, row, *requested_voice(row, body)) for row in rows)
+    ready = sum(voice_ready(pid, row, *requested_voice(project, row, body)) for row in rows)
     remaining = sum(bool(str(row.get("translated") or "").strip()) for row in rows) - ready
     return {"segments": rows, "generated": completed, "ready": ready, "remaining": remaining,
             "video": project.get("video"), "error": error}
@@ -584,9 +643,9 @@ def render_audio(project, mode, include_original_audio=False):
 
 
 def render_revision(project):
-    keys = ("start", "end", "audio", "translated", "voice", "tts_rate", "tts_key")
+    keys = ("start", "end", "audio", "translated", "speaker", "gender", "voice", "tts_rate", "tts_key")
     rows = [[row.get(key) for key in keys] for row in project.get("segments", [])]
-    return hashlib.sha256(json.dumps([project.get("video"), rows]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([project.get("video"), project.get("speaker_genders"), rows]).encode()).hexdigest()
 
 
 @router.post("/{pid}/render-dubbed")

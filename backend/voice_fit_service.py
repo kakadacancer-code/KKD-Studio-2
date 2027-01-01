@@ -11,6 +11,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
+from services.voice_gender import sync_project_genders
+
 ROOT = Path(__file__).resolve().parent
 MEDIA = ROOT / "data" / "media"
 PROJECTS = ROOT / "data" / "projects"
@@ -113,6 +115,8 @@ def fit_voices(pid, only_id=None):
         if not isinstance(segments, list):
             raise ValueError("Invalid subtitle data")
 
+        genders_changed = sync_project_genders(project)
+
         ordered = sorted(
             segments,
             key=lambda row: float(row["start"]),
@@ -133,7 +137,7 @@ def fit_voices(pid, only_id=None):
             "errors": [],
         }
 
-        changed = False
+        changed = genders_changed
 
         for index, row in enumerate(ordered):
             segment_id = str(row.get("id", ""))

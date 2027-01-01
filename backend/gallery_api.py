@@ -288,6 +288,7 @@ def import_bilibili(pid: str, body: ImportRequest):
             project["duration"] = duration
             project.pop("source_range", None)
             project["segments"] = []
+            project.pop("speaker_genders", None)
             project["edits"] = []
             project["rendered"] = None
             project.pop("dubbed_outputs", None)

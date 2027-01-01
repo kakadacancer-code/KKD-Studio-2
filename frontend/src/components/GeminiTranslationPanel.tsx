@@ -1,8 +1,28 @@
 import { useState } from "react";
 import type { SubtitleSegment } from "./SubtitleEditor";
-import "./GeminiTranslationPanel.css";
 
 const API = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+const GEMINI_PANEL =
+  "mx-0 my-[22px] w-full min-w-0 basis-full rounded-[15px] border border-[rgba(139,92,246,0.32)] p-[22px] text-text shadow-[0_16px_38px_rgba(2,6,18,0.32),0_0_30px_rgba(124,92,255,0.1)] [background:radial-gradient(520px_240px_at_100%_0%,rgba(139,92,246,0.16),transparent_65%),radial-gradient(460px_240px_at_0%_100%,rgba(34,211,238,0.1),transparent_65%),rgba(13,22,40,0.78)]";
+
+const GEMINI_FIELD =
+  "grid gap-2 text-xs text-[#bdc9e2] max-[650px]:w-full";
+
+const GEMINI_SELECT =
+  "min-w-[170px] rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] p-[11px] text-white focus:border-[rgba(125,211,252,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.16)] focus:outline-none max-[650px]:w-full";
+
+const GEMINI_BUTTON_BASE =
+  "relative isolate cursor-pointer overflow-hidden rounded-[9px] px-[17px] py-3 font-bold text-white transition-[transform,box-shadow,filter] duration-200 ease-spring before:pointer-events-none before:absolute before:-top-[30%] before:-bottom-[30%] before:left-0 before:w-[45%] before:bg-[linear-gradient(105deg,transparent,rgba(255,255,255,0.42),transparent)] before:-translate-x-[170%] before:skew-x-[-18deg] before:animate-[kkd-sheen-loop_5.2s_ease-in-out_infinite] before:content-[''] disabled:animate-none disabled:before:hidden enabled:hover:-translate-y-0.5 enabled:hover:brightness-[1.07]";
+
+const GEMINI_AI_BUTTON =
+  `${GEMINI_BUTTON_BASE} border border-[rgba(221,214,254,0.42)] bg-[image:var(--grad-ai)] bg-[length:220%_220%] shadow-[var(--glow-primary)] animate-[kkd-gradient-pan_5.6s_ease_infinite] enabled:hover:shadow-[0_12px_30px_rgba(99,102,241,0.45),0_0_24px_rgba(34,211,238,0.3)]`;
+
+const GEMINI_APPLY_BUTTON =
+  `${GEMINI_BUTTON_BASE} mx-0 my-1 mb-4 w-full border border-[rgba(153,246,228,0.45)] bg-[image:var(--grad-cool)] bg-[length:220%_220%] shadow-[var(--glow-cool)] animate-[kkd-gradient-pan_5.6s_ease_infinite] enabled:hover:shadow-[0_12px_30px_rgba(45,212,191,0.4),0_0_24px_rgba(56,189,248,0.26)]`;
+
+const GEMINI_PAGE_BUTTON =
+  "cursor-pointer rounded-lg border border-[#52617f] bg-[#283752] px-3.5 py-[9px] text-[#e2e6f8] transition-[transform,background,border-color,box-shadow] duration-[180ms] ease-spring enabled:hover:-translate-y-px enabled:hover:border-[rgba(125,211,252,0.5)] enabled:hover:bg-[linear-gradient(120deg,rgba(139,92,246,0.3),rgba(34,211,238,0.2))] enabled:hover:shadow-[0_8px_18px_rgba(2,6,18,0.28)]";
 
 type Suggestion = {
   index: number;
@@ -170,22 +190,23 @@ export default function GeminiTranslationPanel({
   }
 
   return (
-    <section className="kkd-gemini-panel">
-      <div className="kkd-gemini-head">
+    <section className={GEMINI_PANEL}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3>✦ Gemini AI · Natural Khmer Translation</h3>
-          <p>
+          <h3 className="m-0 w-fit bg-[linear-gradient(105deg,#fff,#d8b4fe_55%,#7dd3fc)] bg-clip-text text-lg font-bold text-transparent">✦ Gemini AI · Natural Khmer Translation</h3>
+          <p className="m-0 text-xs leading-[1.7] text-muted">
             Improve Chinese dialogue into clear spoken Khmer.
             Original voice timing stays unchanged.
           </p>
         </div>
-        {model && <small>{model}</small>}
+        {model && <small className="text-[#c4b5fd]">{model}</small>}
       </div>
 
-      <div className="kkd-gemini-controls">
-        <label>
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <label className={GEMINI_FIELD}>
           Chinese language
           <select
+            className={GEMINI_SELECT}
             value={source}
             disabled={busy}
             onChange={(event) => {
@@ -198,9 +219,10 @@ export default function GeminiTranslationPanel({
           </select>
         </label>
 
-        <label>
+        <label className={GEMINI_FIELD}>
           Translation mode
           <select
+            className={GEMINI_SELECT}
             value={mode}
             disabled={busy}
             onChange={(event) => {
@@ -219,6 +241,7 @@ export default function GeminiTranslationPanel({
         </label>
 
         <button
+          className={GEMINI_AI_BUTTON}
           type="button"
           disabled={busy}
           onClick={() => void preview()}
@@ -227,27 +250,30 @@ export default function GeminiTranslationPanel({
         </button>
       </div>
 
-      <p className="kkd-gemini-hint">
+      <p className="text-xs leading-[1.7] text-muted">
         Save subtitle edits before using Gemini. Suggestions
         are not saved until you approve them.
       </p>
 
       {notice && (
-        <p className="kkd-gemini-notice" role="status">
+        <p
+          className="mx-0 my-4 rounded-[9px] border border-[rgba(139,92,246,0.32)] bg-[linear-gradient(105deg,rgba(139,92,246,0.2),rgba(34,211,238,0.1))] p-3 text-[13px] text-[#e7e0ff] animate-[kkd-rise_0.28s_var(--ease-spring)]"
+          role="status"
+        >
           {notice}
         </p>
       )}
 
       {suggestions.length > 0 && (
         <>
-          <div className="kkd-gemini-results">
+          <div className="mx-0 my-4 grid max-h-[680px] gap-[15px] overflow-y-auto">
             {suggestions.map((item) => (
               <article
                 key={item.index}
-                className="kkd-gemini-result"
+                className="min-w-0 rounded-xl border border-line bg-[rgba(25,38,61,0.66)] p-4 transition-[transform,border-color,box-shadow] duration-[220ms] ease-spring hover:-translate-y-0.5 hover:border-[rgba(139,92,246,0.38)] hover:shadow-[0_12px_28px_rgba(2,6,18,0.34),0_0_22px_rgba(124,92,255,0.1)]"
               >
-                <div className="kkd-gemini-line-head">
-                  <label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 font-bold">
                     <input
                       type="checkbox"
                       checked={selected.includes(item.index)}
@@ -260,28 +286,29 @@ export default function GeminiTranslationPanel({
                     />
                     Line {item.index + 1}
                   </label>
-                  <span>
+                  <span className="text-xs text-muted">
                     {Number(item.start).toFixed(2)}s
                     {" – "}
                     {Number(item.end).toFixed(2)}s
                   </span>
                 </div>
 
-                <div className="kkd-gemini-compare">
-                  <div>
-                    <strong>Chinese</strong>
-                    <p>{item.original}</p>
+                <div className="mx-0 my-[15px] grid grid-cols-2 gap-3 max-[650px]:grid-cols-1">
+                  <div className="min-w-0 rounded-[9px] border border-[#364460] bg-[rgba(7,13,25,0.72)] p-3">
+                    <strong className="text-xs text-[#c4b5fd]">Chinese</strong>
+                    <p className="text-sm leading-[1.8] [overflow-wrap:anywhere]">{item.original}</p>
                   </div>
 
-                  <div>
-                    <strong>Current Khmer</strong>
-                    <p>{item.current || "Not translated"}</p>
+                  <div className="min-w-0 rounded-[9px] border border-[#364460] bg-[rgba(7,13,25,0.72)] p-3">
+                    <strong className="text-xs text-[#c4b5fd]">Current Khmer</strong>
+                    <p className="text-sm leading-[1.8] [overflow-wrap:anywhere]">{item.current || "Not translated"}</p>
                   </div>
                 </div>
 
-                <label className="kkd-gemini-edit">
+                <label className={GEMINI_FIELD}>
                   Gemini suggestion — editable
                   <textarea
+                    className="box-border w-full resize-y rounded-[9px] border border-[#675b96] bg-[rgba(7,13,25,0.72)] p-[13px] text-[15px] leading-[1.8] text-white focus:border-[rgba(125,211,252,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.16)]"
                     rows={3}
                     value={item.suggestion}
                     onChange={(event) =>
@@ -298,7 +325,7 @@ export default function GeminiTranslationPanel({
 
           <button
             type="button"
-            className="kkd-gemini-apply"
+            className={GEMINI_APPLY_BUTTON}
             disabled={busy || selected.length === 0}
             onClick={() => void apply()}
           >
@@ -307,9 +334,10 @@ export default function GeminiTranslationPanel({
         </>
       )}
 
-      <div className="kkd-gemini-pagination">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
+          className={GEMINI_PAGE_BUTTON}
           disabled={busy || offset === 0}
           onClick={() => {
             setOffset(Math.max(0, offset - 8));
@@ -319,10 +347,11 @@ export default function GeminiTranslationPanel({
           Previous 8
         </button>
 
-        <span>Batch {Math.floor(offset / 8) + 1}</span>
+        <span className="text-xs text-[#bdc8df]">Batch {Math.floor(offset / 8) + 1}</span>
 
         <button
           type="button"
+          className={GEMINI_PAGE_BUTTON}
           disabled={busy}
           onClick={() => {
             setOffset(offset + 8);

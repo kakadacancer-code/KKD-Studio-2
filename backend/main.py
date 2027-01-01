@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from project_activity import json_write_lock, project_activity, write_json_file
+from services.voice_gender import sync_project_genders
 
 
 ROOT = Path(__file__).resolve().parent
@@ -112,6 +113,7 @@ def probe(path):
 
 
 @app.get("/api/health")
+@app.get("/health")
 def health():
     return {"status": "Connected", "app": "KKD Studio"}
 
@@ -167,6 +169,7 @@ def create_project(body: ProjectInput):
 @app.get("/api/projects/{pid}")
 def get_project(pid: str):
     project = load(pid)
+    sync_project_genders(project)
     if project.get("dubbed_outputs") and project.get("dubbed_revision") != render_revision(project):
         project["dubbed_outputs"] = {}
     return project
@@ -254,6 +257,7 @@ def upload_video(pid: str, file: UploadFile = File(...)):
         project["duration"] = duration
         project["segments"] = []
         project["rendered"] = None
+        project.pop("speaker_genders", None)
         project.pop("dubbed_outputs", None)
         project.pop("dubbed_revision", None)
         project.pop("source_range", None)

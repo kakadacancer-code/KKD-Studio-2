@@ -3,9 +3,56 @@ import { useState } from "react";
 import { Headphones, RefreshCw, SlidersHorizontal } from "lucide-react";
 
 import type { SubtitleSegment } from "./SubtitleEditor";
-import "./VoiceTuningPanel.css";
+import {
+  GENDER_OPTIONS,
+  genderForRow,
+  genderLabel,
+  genderRowIds,
+  trackGenderWrite,
+  voiceForGender,
+} from "./voiceGender";
 
 const API = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+const VOICE_PANEL =
+  "mt-[18px] rounded-[18px] border border-[rgba(139,92,246,0.26)] p-5 text-text shadow-[0_16px_38px_rgba(2,6,18,0.32),0_0_30px_rgba(124,92,255,0.08)] [background:radial-gradient(520px_240px_at_100%_0%,rgba(34,211,238,0.1),transparent_65%),radial-gradient(460px_240px_at_0%_100%,rgba(139,92,246,0.12),transparent_65%),rgba(13,22,40,0.78)] max-[640px]:rounded-[15px] max-[640px]:p-3.5";
+
+const VOICE_HEADING =
+  "mx-0 mt-0 mb-1 flex w-fit items-center gap-2.5 bg-[linear-gradient(105deg,#fff,#c4b5fd_62%,#67e8f9)] bg-clip-text text-[17px] font-bold tracking-[-0.015em] text-transparent [&_svg]:box-content [&_svg]:rounded-[9px] [&_svg]:border [&_svg]:border-[rgba(167,139,250,0.42)] [&_svg]:bg-[linear-gradient(135deg,rgba(139,92,246,0.62),rgba(34,211,238,0.42))] [&_svg]:p-1.5 [&_svg]:text-white [&_svg]:shadow-[0_0_18px_rgba(124,92,255,0.28)]";
+
+const VOICE_MUTED = "text-[13px] leading-[1.6] text-muted";
+
+const VOICE_FILTER =
+  "flex cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-white/[0.035] px-[11px] py-2 text-xs text-[#c4d0e5] transition-[border-color,box-shadow,background] duration-200 hover:border-[rgba(125,211,252,0.45)] hover:bg-[rgba(139,92,246,0.1)] [&_input]:accent-[#22d3ee]";
+
+const VOICE_CARD =
+  "rounded-[14px] border border-line bg-[rgba(25,38,61,0.66)] p-4 transition-[transform,border-color,box-shadow] duration-[220ms] ease-spring hover:-translate-y-0.5 hover:border-[rgba(139,92,246,0.38)] hover:shadow-[0_12px_28px_rgba(2,6,18,0.34),0_0_22px_rgba(124,92,255,0.12)]";
+
+const VOICE_BADGE =
+  "rounded-full border px-[9px] py-[5px] text-[11px] font-semibold";
+
+const VOICE_READY =
+  `${VOICE_BADGE} border-[rgba(52,211,153,0.28)] bg-[rgba(52,211,153,0.14)] text-[#86efac] shadow-[0_0_14px_rgba(52,211,153,0.18)]`;
+
+const VOICE_WARNING =
+  `${VOICE_BADGE} border-[rgba(251,191,36,0.28)] bg-[rgba(251,191,36,0.12)] text-[#fcd9a4] shadow-[0_0_14px_rgba(251,191,36,0.16)]`;
+
+const VOICE_ACTION_BASE =
+  "relative isolate flex cursor-pointer items-center gap-2 overflow-hidden rounded-[10px] border px-[13px] py-2.5 text-xs font-semibold text-white transition-[transform,box-shadow,filter] duration-200 ease-spring disabled:animate-none disabled:opacity-50 enabled:hover:-translate-y-0.5 enabled:hover:brightness-[1.07] enabled:hover:shadow-[0_12px_26px_rgba(99,102,241,0.4),0_0_20px_rgba(34,211,238,0.24)]";
+
+const VOICE_ACTION =
+  `${VOICE_ACTION_BASE} border-[rgba(210,224,255,0.4)] bg-[image:var(--grad-primary)] bg-[length:220%_220%] shadow-[0_8px_20px_rgba(99,102,241,0.3)] animate-[kkd-gradient-pan_6s_ease_infinite]`;
+
+const VOICE_AUTO_FIT =
+  `${VOICE_ACTION_BASE} border-[rgba(153,246,228,0.45)] bg-[image:var(--grad-cool)] bg-[length:220%_220%] shadow-[0_8px_20px_rgba(45,212,191,0.3)] animate-[kkd-gradient-pan_6s_ease_infinite]`;
+
+const VOICE_BULK_BUTTON =
+  "relative isolate cursor-pointer overflow-hidden rounded-[10px] border border-[rgba(153,246,228,0.45)] bg-[image:var(--grad-cool)] bg-[length:220%_220%] px-4 py-2.5 text-xs font-semibold text-white shadow-[var(--glow-cool)] animate-[kkd-gradient-pan_5.6s_ease_infinite] transition-[transform,box-shadow,filter] duration-200 ease-spring before:pointer-events-none before:absolute before:-top-[30%] before:-bottom-[30%] before:left-0 before:w-[45%] before:bg-[linear-gradient(105deg,transparent,rgba(255,255,255,0.42),transparent)] before:-translate-x-[170%] before:skew-x-[-18deg] before:animate-[kkd-sheen-loop_5s_ease-in-out_infinite] before:content-[''] disabled:cursor-wait disabled:opacity-50 disabled:animate-none disabled:before:hidden enabled:hover:-translate-y-0.5 enabled:hover:brightness-[1.07] enabled:hover:saturate-[1.08] enabled:hover:shadow-[0_12px_30px_rgba(45,212,191,0.4),0_0_24px_rgba(56,189,248,0.26)]";
+
+const VOICE_LINE_INPUT =
+  "w-full rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] px-3 py-[11px] text-text outline-none [font:inherit] focus:border-[rgba(124,92,255,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.14)]";
+
+const VOICE_LABEL = "grid gap-[7px] text-xs text-[#b9c8e0]";
 
 type TunedSegment = SubtitleSegment & {
   audio?: string | null;
@@ -14,7 +61,7 @@ type TunedSegment = SubtitleSegment & {
 };
 
 type Settings = {
-  voice: string;
+  gender: string;
   rate: number;
 };
 
@@ -23,11 +70,6 @@ type Props = {
   segments: SubtitleSegment[];
   onUpdated: (segments: SubtitleSegment[]) => void;
 };
-
-const VOICES = [
-  { value: "km-KH-PisethNeural", label: "Piseth — Male" },
-  { value: "km-KH-SreymomNeural", label: "Sreymom — Female" },
-];
 
 export default function VoiceTuningPanel({
   projectId,
@@ -51,7 +93,7 @@ export default function VoiceTuningPanel({
 
   function existing(row: TunedSegment): Settings {
     return {
-      voice: row.voice || "km-KH-PisethNeural",
+      gender: genderForRow(row),
       rate: row.tts_rate ?? 0,
     };
   }
@@ -60,23 +102,120 @@ export default function VoiceTuningPanel({
     return drafts[row.id] ?? existing(row);
   }
 
+  function affectedRows(row: TunedSegment) {
+    const ids = new Set(genderRowIds(rows, row));
+    return rows.filter(target => ids.has(target.id));
+  }
+
+  function clearDrafts(row: TunedSegment) {
+    const ids = new Set(affectedRows(row).map(target => target.id));
+    setDrafts((previous) => {
+      const next = { ...previous };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+  }
+
   function change(
     row: TunedSegment,
     field: keyof Settings,
     value: string | number
   ) {
-    setDrafts((previous) => ({
-      ...previous,
-      [row.id]: {
-        ...previous[row.id],
-        ...(
-          previous[row.id]
-            ? {}
-            : existing(row)
-        ),
+    setDrafts((previous) => {
+      const next = { ...previous };
+      next[row.id] = {
+        ...(previous[row.id] ?? existing(row)),
         [field]: value,
-      } as Settings,
-    }));
+      } as Settings;
+      return next;
+    });
+  }
+
+  async function changeGender(row: TunedSegment, gender: string) {
+    const targets = affectedRows(row);
+    const targetIds = targets.map(target => target.id);
+    const previousDrafts = { ...drafts };
+
+    setDrafts(previous => {
+      const next = { ...previous };
+      for (const target of targets) {
+        next[target.id] = {
+          ...(previous[target.id] ?? existing(target)),
+          gender,
+        };
+      }
+      return next;
+    });
+
+    setBusyId(row.id);
+    setMessage(`Saving ${genderLabel(gender)}...`);
+
+    try {
+      const result = await trackGenderWrite((async () => {
+        const response = await fetch(
+          `${API}/api/projects/${projectId}/gender`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ segment_id: row.id, gender }),
+          }
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            typeof data.detail === "string"
+              ? data.detail
+              : "Could not save character voice"
+          );
+        }
+
+        return data;
+      })());
+
+      if (!Array.isArray(result.segments)) {
+        throw new Error("Studio returned an incomplete gender result.");
+      }
+
+      const savedSegments = result.segments as TunedSegment[];
+      onUpdated(savedSegments);
+
+      setDrafts(previous => {
+        const next = { ...previous };
+        for (const id of targetIds) {
+          const draft = next[id];
+          if (!draft) continue;
+          const savedRow = savedSegments.find(item => item.id === id);
+          const savedGender = savedRow ? genderForRow(savedRow) : gender;
+          const savedRate = savedRow?.tts_rate ?? 0;
+          if (draft.gender === savedGender && draft.rate === savedRate) {
+            delete next[id];
+          } else {
+            next[id] = { ...draft, gender: savedGender };
+          }
+        }
+        return next;
+      });
+
+      const changed = Array.isArray(result.changed) ? result.changed.length : 0;
+      setMessage(
+        changed
+          ? `${genderLabel(gender)}. Updated ${changed} ${changed === 1 ? "line" : "lines"}; old clips with another voice were cleared. Regenerate the line(s) before rendering.`
+          : `${genderLabel(gender)}.`
+      );
+    } catch (error) {
+      setDrafts(previous => {
+        const next = { ...previous };
+        for (const id of targetIds) {
+          if (id in previousDrafts) next[id] = previousDrafts[id];
+          else delete next[id];
+        }
+        return next;
+      });
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusyId(null);
+    }
   }
 
   function statusFor(row: TunedSegment) {
@@ -92,7 +231,8 @@ export default function VoiceTuningPanel({
     const saved = existing(row);
 
     if (
-      selected.voice !== saved.voice ||
+      selected.gender !== saved.gender ||
+      row.voice !== voiceForGender(selected.gender) ||
       selected.rate !== saved.rate
     ) {
       return "Regenerate to apply changes";
@@ -133,7 +273,11 @@ export default function VoiceTuningPanel({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(selected),
+          body: JSON.stringify({
+            gender: selected.gender,
+            voice: voiceForGender(selected.gender),
+            rate: selected.rate,
+          }),
         }
       );
 
@@ -158,6 +302,7 @@ export default function VoiceTuningPanel({
 
       if (!fitResponse.ok) {
         onUpdated(result.segments);
+        clearDrafts(row);
         throw new Error(
           "Voice saved, but fitting failed: " +
           (fitResult.detail || "Unknown error")
@@ -173,11 +318,7 @@ export default function VoiceTuningPanel({
           : "";
 
 
-      setDrafts((previous) => {
-        const next = { ...previous };
-        delete next[row.id];
-        return next;
-      });
+      clearDrafts(row);
 
       setMessage(
         fitWarning ||
@@ -458,20 +599,20 @@ export default function VoiceTuningPanel({
     : rows;
 
   return (
-    <section className="kkd-voice-tuning">
-      <div className="kkd-voice-heading">
+    <section className={VOICE_PANEL}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3>
+          <h3 className={VOICE_HEADING}>
             <SlidersHorizontal size={20} />
             Khmer Voice Tuning
           </h3>
-          <p>
-            Choose each character's voice and speaking speed,
-            then regenerate only the selected dialogue.
+          <p className={`m-0 ${VOICE_MUTED}`}>
+            Choose each character's gender and speaking speed.
+            Female lines always use Sreymom and male lines always use Piseth.
           </p>
         </div>
 
-        <label className="kkd-voice-filter">
+        <label className={VOICE_FILTER}>
           <input
             type="checkbox"
             checked={showProblems}
@@ -484,14 +625,15 @@ export default function VoiceTuningPanel({
       </div>
 
       {!rows.length && (
-        <p className="kkd-voice-empty">
+        <p className={VOICE_MUTED}>
           Transcribe and translate a video first.
         </p>
       )}
 
 
-      <div className="kkd-voice-bulk-fix">
+      <div className="mx-0 my-[18px] flex justify-end">
         <button
+          className={VOICE_BULK_BUTTON}
           type="button"
           disabled={busyId !== null}
           onClick={() => void fixAllVoices()}
@@ -503,7 +645,7 @@ export default function VoiceTuningPanel({
       </div>
 
       <DialoguePages key={String(showProblems)} rows={visible} label="Voice tuning pages">{(pageRows, offset) => (
-        <div className="kkd-voice-list">
+        <div className="mt-5 grid max-h-[720px] gap-3 overflow-y-auto pr-[3px]">
           {pageRows.map((row, index) => {
             const chosen = settingsFor(row);
             const state = statusFor(row);
@@ -516,8 +658,8 @@ export default function VoiceTuningPanel({
               ) ?? false;
 
             return (
-              <article className="kkd-voice-card" key={row.id}>
-                <div className="kkd-voice-card-top">
+              <article className={VOICE_CARD} key={row.id}>
+                <div className="flex flex-wrap items-center justify-between gap-3 [&_strong]:text-[13px]">
                   <strong>
                     {row.speaker || "Speaker 1"}
                     {" · "}Line {offset + index + 1}
@@ -526,27 +668,28 @@ export default function VoiceTuningPanel({
                   <span
                     className={
                       state === "Ready to review"
-                        ? "kkd-voice-ready"
-                        : "kkd-voice-warning"
+                        ? VOICE_READY
+                        : VOICE_WARNING
                     }
                   >
                     {state}
                   </span>
                 </div>
 
-                <p className="kkd-voice-original">
+                <p className={`m-0 ${VOICE_MUTED}`}>
                   {row.original}
                 </p>
 
-                <p className="kkd-voice-khmer">
+                <p className="text-base leading-[1.8] text-[#e0d4ff]">
                   {row.translated ||
                     "No Khmer translation available"}
                 </p>
 
 
                 {/* Manual Khmer dialogue editor */}
-                <div className="kkd-line-edit-toggle">
+                <div className="mx-0 my-3">
                   <button
+                    className="cursor-pointer rounded-[10px] border border-line-strong bg-white/5 px-[13px] py-[9px] text-xs text-text transition-[background,border-color,transform,box-shadow] duration-[180ms] hover:-translate-y-px hover:border-[rgba(124,92,255,0.45)] hover:bg-[rgba(124,92,255,0.16)] hover:shadow-[0_8px_18px_rgba(124,92,255,0.22)]"
                     type="button"
                     onClick={() =>
                       setEditingId(
@@ -559,10 +702,11 @@ export default function VoiceTuningPanel({
                 </div>
 
                 {editingId === row.id && (
-                  <div className="kkd-line-edit-panel">
-                    <label>
+                  <div className="mx-0 my-3 rounded-[13px] border border-line-strong bg-[rgba(8,14,26,0.65)] p-4">
+                    <label className="grid gap-2 text-[13px] text-[#c6d4ea]">
                       Edit Khmer translation
                       <textarea
+                        className={`${VOICE_LINE_INPUT} resize-y text-base leading-[1.8]`}
                         rows={3}
                         value={editValue(row).text}
                         onChange={(event) =>
@@ -575,19 +719,21 @@ export default function VoiceTuningPanel({
                       />
                     </label>
 
-                    <div className="kkd-line-edit-times">
-                      <label>
+                    <div className="mt-[15px] grid grid-cols-2 gap-3.5 max-[640px]:grid-cols-1">
+                      <label className="grid gap-2 text-[13px] text-[#c6d4ea]">
                         Start (locked)
                         <input
+                          className={VOICE_LINE_INPUT}
                           type="number"
                           value={row.start}
                           readOnly
                         />
                       </label>
 
-                      <label>
+                      <label className="grid gap-2 text-[13px] text-[#c6d4ea]">
                         End (seconds)
                         <input
+                          className={VOICE_LINE_INPUT}
                           type="number"
                           min={row.start + 0.1}
                           step="0.01"
@@ -603,7 +749,7 @@ export default function VoiceTuningPanel({
                       </label>
                     </div>
 
-                    <p>
+                    <p className="my-[1em] text-xs leading-[1.6] text-[#aebcd5]">
                       Keep the start time matched to the
                       original Chinese dialogue. Extending
                       the end is allowed only before the
@@ -612,7 +758,7 @@ export default function VoiceTuningPanel({
 
                     <button
                       type="button"
-                      className="kkd-line-save"
+                      className="cursor-pointer rounded-[10px] border-0 bg-[image:var(--grad-primary)] bg-[length:220%_220%] px-4 py-[11px] font-semibold text-white shadow-[0_8px_20px_rgba(99,102,241,0.3)] animate-[kkd-gradient-pan_6s_ease_infinite] disabled:animate-none disabled:opacity-50"
                       disabled={busyId !== null}
                       onClick={() => saveLineEdit(row)}
                     >
@@ -623,38 +769,42 @@ export default function VoiceTuningPanel({
                   </div>
                 )}
 
-                <div className="kkd-voice-metrics">
+                <div className="mx-0 my-3 flex flex-wrap gap-3 text-xs text-[#afbdd7]">
                   <span>Start: {row.start.toFixed(2)}s</span>
                   <span>End: {row.end.toFixed(2)}s</span>
                   <span>Window: {windowSeconds.toFixed(2)}s</span>
                   <span>Voice: {voiceSeconds.toFixed(2)}s</span>
                 </div>
 
-                <div className="kkd-voice-controls">
-                  <label>
-                    Character voice
+                <div className="flex flex-wrap items-end gap-3.5">
+                  <label className={VOICE_LABEL}>
+                    Character gender / AI voice
                     <select
-                      value={chosen.voice}
+                      className="rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] px-[10px] py-[9px] text-text outline-none focus:border-[rgba(125,211,252,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.16)]"
+                      aria-label={`Character gender for ${row.speaker || "Speaker 1"}`}
+                      value={chosen.gender}
                       disabled={busyId !== null}
-                      onChange={(event) =>
-                        change(row, "voice", event.target.value)
-                      }
+                      onChange={(event) => {
+                        const gender = event.target.value;
+                        if (gender) void changeGender(row, gender);
+                      }}
                     >
-                      {VOICES.map((voice) => (
+                      {GENDER_OPTIONS.map((option) => (
                         <option
-                          key={voice.value}
-                          value={voice.value}
+                          key={option.value}
+                          value={option.value}
                         >
-                          {voice.label}
+                          {option.label}
                         </option>
                       ))}
                     </select>
                   </label>
 
-                  <label>
+                  <label className={VOICE_LABEL}>
                     Speaking speed: {chosen.rate > 0 ? "+" : ""}
                     {chosen.rate}%
                     <input
+                      className="w-[170px] accent-[#a78bfa] focus-visible:shadow-[0_0_0_3px_rgba(124,92,255,0.16)]"
                       type="range"
                       min={-20}
                       max={20}
@@ -672,6 +822,7 @@ export default function VoiceTuningPanel({
                   </label>
 
                   <button
+                    className={VOICE_ACTION}
                     onClick={() => regenerate(row)}
                     disabled={
                       busyId !== null ||
@@ -691,7 +842,7 @@ export default function VoiceTuningPanel({
                     (row.dub_seconds ?? 0) > row.end - row.start + 0.04 && (
                       <button
                         type="button"
-                        className="kkd-voice-auto-fit"
+                        className={VOICE_AUTO_FIT}
                         disabled={busyId !== null}
                         onClick={() => autoFit(row)}
                       >
@@ -701,7 +852,7 @@ export default function VoiceTuningPanel({
                 </div>
 
                 {validAudio && (
-                  <div className="kkd-voice-audio">
+                  <div className="mt-4 flex items-center gap-3 [&_audio]:w-full [&_audio]:max-w-[420px]">
                     <Headphones size={16} />
                     <audio
                       key={row.audio}
@@ -719,14 +870,16 @@ export default function VoiceTuningPanel({
       )}</DialoguePages>
 
       {message && (
-        <p className="kkd-voice-message">{message}</p>
+        <p className="mt-4 rounded-[10px] border border-[rgba(125,211,252,0.32)] bg-[linear-gradient(100deg,rgba(59,130,246,0.18),rgba(139,92,246,0.12))] px-3 py-2.5 text-[#dbeafe] animate-[kkd-rise_0.28s_var(--ease-spring)]">{message}</p>
       )}
 
-      <p className="kkd-voice-note">
+      <p className={`mt-5 ${VOICE_MUTED}`}>
         Save changes in Subtitle Editor before generating.
         Generate all bulk voices first, then fine-tune
-        individual lines. The bulk generator may overwrite
-        your per-line speed or voice selections.
+        individual lines. Changing a named character's gender
+        updates all of their lines and clears old clips generated
+        with a different voice. The bulk generator may overwrite
+        your per-line speed selections.
       </p>
     </section>
   );

@@ -3,6 +3,7 @@ import re
 
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
+from services.voice_gender import segment_gender, sync_project_genders, voice_for_gender
 from services.voice_metadata import voice_key, voice_settings
 
 ROOT = Path(__file__).resolve().parent
@@ -28,6 +29,7 @@ def dubbing_review(pid: str):
     project = json.loads(
         project_file.read_text(encoding="utf-8")
     )
+    sync_project_genders(project)
 
     segments = project.get("segments") or []
     result = []
@@ -45,6 +47,9 @@ def dubbing_review(pid: str):
         window = max(0, end - start)
 
         translated, voice, rate = voice_settings(row)
+        gender = segment_gender(project, row)
+        if gender and voice != voice_for_gender(gender):
+            voice = voice_for_gender(gender)
         audio_url = row.get("audio") or ""
 
         duration = float(

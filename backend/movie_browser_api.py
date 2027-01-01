@@ -1,5 +1,6 @@
 from project_activity import project_activity
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -34,6 +35,59 @@ DOMAINS = {
 
 jobs = {}
 pool = ThreadPoolExecutor(max_workers=2)
+
+DEFAULT_COOKIES = ROOT / "data" / "cookies.txt"
+
+# Each retry uses a fresh extraction with a simpler format or
+# alternate YouTube clients so one blocked format URL does not
+# abort the whole import with HTTP 403.
+DOWNLOAD_ATTEMPTS = (
+    {
+        "format": (
+            "bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/"
+            "bv*[ext=mp4]+ba[ext=m4a]/"
+            "b[ext=mp4]/"
+            "bv*+ba/b"
+        ),
+        "player_client": None,
+    },
+    {
+        "format": "bv*+ba/b",
+        "player_client": None,
+    },
+    {
+        "format": (
+            "bv*[height<=720][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/"
+            "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b"
+        ),
+        "player_client": ["ios", "android_vr", "tv_samsung", "visionos"],
+    },
+    {
+        "format": "b[ext=mp4]/b",
+        "player_client": ["tv_samsung", "visionos", "web_safari"],
+    },
+)
+
+
+def ytdlp_runtime_options():
+    options = {}
+
+    if shutil.which("node"):
+        options["js_runtimes"] = {"node": {}}
+    elif shutil.which("deno"):
+        options["js_runtimes"] = {"deno": {}}
+
+    cookie_setting = os.environ.get("KKD_YTDLP_COOKIES")
+    cookies = (
+        Path(cookie_setting).expanduser()
+        if cookie_setting
+        else DEFAULT_COOKIES
+    )
+
+    if cookies.is_file():
+        options["cookiefile"] = str(cookies)
+
+    return options
 
 
 def platform_for(url):
@@ -137,11 +191,7 @@ def search_youtube(query):
             "playlistend": 18,
             "socket_timeout": 20,
             "ignoreerrors": True,
-            "js_runtimes": (
-                {"node": {}}
-                if shutil.which("node")
-                else {"deno": {}}
-            ),
+            **ytdlp_runtime_options(),
         }) as ydl:
             info = ydl.extract_info(
                 f"ytsearch18:{query}",
@@ -179,6 +229,7 @@ def search_bilibili(query):
             "playlistend": 18,
             "socket_timeout": 15,
             "ignoreerrors": True,
+            **ytdlp_runtime_options(),
         }) as ydl:
             info = ydl.extract_info(
                 f"bilisearch18:{query}",
@@ -300,11 +351,7 @@ def extract_page(url, page):
         "no_warnings": True,
         "skip_download": True,
         "extract_flat": "in_playlist",
-        "js_runtimes": (
-            {"node": {}}
-            if shutil.which("node")
-            else {"deno": {}}
-        ),
+        **ytdlp_runtime_options(),
         "playliststart": (page - 1) * 40 + 1,
         "playlistend": page * 40,
         "socket_timeout": 20,
@@ -450,44 +497,97 @@ def download_project_video(job_id, pid, url):
                         "Low disk space. Import stopped."
                     )
 
-            with yt_dlp.YoutubeDL({
-                "format": "bv*+ba/b",
-                "js_runtimes": (
-                    {"node": {}}
-                    if shutil.which("node")
-                    else {"deno": {}}
-                ),
-                "outtmpl": str(
-                    work / "%(id)s.%(ext)s"
-                ),
-                "merge_output_format": "mp4",
-                "noplaylist": True,
-                "quiet": True,
-                "no_warnings": True,
-                "socket_timeout": 30,
-                "retries": 5,
-                "fragment_retries": 5,
-                "progress_hooks": [progress],
-            }) as ydl:
-                ydl.download([url])
+            platform = platform_for(url)
+            source = None
+            last_error = ""
 
-            candidates = [
-                p for p in work.iterdir()
-                if p.suffix.lower() in {
-                    ".mp4", ".mkv", ".webm", ".mov"
+            for attempt, strategy in enumerate(
+                DOWNLOAD_ATTEMPTS,
+                start=1,
+            ):
+                for stale in work.iterdir():
+                    if stale.is_dir():
+                        shutil.rmtree(stale, ignore_errors=True)
+                    else:
+                        stale.unlink(missing_ok=True)
+
+                options = {
+                    "format": strategy["format"],
+                    "outtmpl": str(work / "%(id)s.%(ext)s"),
+                    "merge_output_format": "mp4",
+                    "noplaylist": True,
+                    "quiet": True,
+                    "no_warnings": True,
+                    "socket_timeout": 30,
+                    "retries": 4,
+                    "fragment_retries": 4,
+                    "extractor_retries": 2,
+                    "progress_hooks": [progress],
+                    **ytdlp_runtime_options(),
                 }
-            ]
 
-            if not candidates:
-                raise RuntimeError(
-                    "No usable video downloaded. "
-                    "The site may restrict access."
+                if platform == "youtube" and strategy.get("player_client"):
+                    options["extractor_args"] = {
+                        "youtube": {
+                            "player_client": list(
+                                strategy["player_client"]
+                            )
+                        }
+                    }
+
+                if attempt > 1:
+                    update_job(
+                        job_id,
+                        stage="downloading",
+                        percent=None,
+                        message=(
+                            "Download blocked by the platform. "
+                            f"Retrying with fallback {attempt}/{len(DOWNLOAD_ATTEMPTS)}..."
+                        ),
+                    )
+
+                try:
+                    with yt_dlp.YoutubeDL(options) as ydl:
+                        ydl.download([url])
+
+                    candidates = [
+                        p for p in work.iterdir()
+                        if p.is_file()
+                        and p.suffix.lower() in {
+                            ".mp4", ".mkv", ".webm", ".mov"
+                        }
+                    ]
+
+                    if candidates:
+                        source = max(
+                            candidates,
+                            key=lambda item: item.stat().st_size,
+                        )
+                        break
+
+                    last_error = (
+                        "No usable video file was downloaded."
+                    )
+                except Exception as exc:
+                    last_error = str(exc).strip()
+
+                    if "Low disk space" in last_error:
+                        raise RuntimeError(
+                            "Low disk space. Import stopped."
+                        )
+
+            if source is None:
+                hint = (
+                    " If this keeps happening, save a YouTube "
+                    "cookies.txt file to backend/data/cookies.txt."
+                    if platform == "youtube"
+                    else " The site may restrict downloads."
                 )
-
-            source = max(
-                candidates,
-                key=lambda item: item.stat().st_size,
-            )
+                raise RuntimeError(
+                    "Could not download this video: "
+                    + (last_error[:360] or "unknown error")
+                    + hint
+                )
 
             update_job(
                 job_id,

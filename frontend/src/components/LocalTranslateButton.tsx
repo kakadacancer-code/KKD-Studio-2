@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Languages, Square } from "lucide-react";
 import { createTranslationClient, type DialoguePass, type TranslationMode, type TranslationChange } from "./localTranslationClient";
 import type { SubtitleSegment } from "./SubtitleEditor";
+import { SUBTITLE_ACTION } from "./tailwindClasses";
 
 type Props = {
   projectId: string;
@@ -130,23 +131,34 @@ export default function LocalTranslateButton({
   }
 
   return (
-    <div className="local-translation">
-      <select aria-label="Khmer translation mode" value={mode} disabled={running || disabled}
-        onChange={event => setMode(event.target.value as TranslationMode)}>
+    <div className="grid max-w-[28rem] content-start gap-1.5">
+      <select
+        className={SUBTITLE_ACTION}
+        aria-label="Khmer translation mode"
+        value={mode}
+        disabled={running || disabled}
+        onChange={event => setMode(event.target.value as TranslationMode)}
+      >
         <option value="dialogue">Dialogue context for every line</option>
         <option value="fast">Fast with dialogue checks</option>
       </select>
-      <button type="button" className="primary" disabled={running || disabled} onClick={() => void translate()}>
+      <button type="button" className={SUBTITLE_ACTION} disabled={running || disabled} onClick={() => void translate()}>
         <Languages size={17} />
         {running ? "Translating to Khmer…" : hasDrafts ? "Save edits & translate to Khmer" : "Translate next 1000 to Khmer"}
       </button>
       {running && (
-        <button type="button" disabled={stopping} onClick={() => { stop.current = true; setStopping(true); }}>
+        <button type="button" className={SUBTITLE_ACTION} disabled={stopping} onClick={() => { stop.current = true; setStopping(true); }}>
           <Square size={15} /> {stopping ? "Stopping…" : "Stop after current batch"}
         </button>
       )}
-      {message && <p role="status">{message}</p>}
-      {preview && <p>Line {preview.index + 1} · <span lang="km">{preview.translated}</span></p>}
+      {message && (
+        <p className="m-0 rounded-lg border border-[rgba(96,165,250,0.28)] bg-[rgba(59,130,246,0.12)] px-2.5 py-2 leading-[1.6] text-[#cbd5f5] [overflow-wrap:anywhere]" role="status">{message}</p>
+      )}
+      {preview && (
+        <p className="m-0 leading-[1.6] [overflow-wrap:anywhere]">
+          Line {preview.index + 1} · <span className="text-sm text-[#eeeafa]" lang="km">{preview.translated}</span>
+        </p>
+      )}
     </div>
   );
 }

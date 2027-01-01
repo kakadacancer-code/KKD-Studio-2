@@ -18,6 +18,7 @@ from services.khmer_translation import (
     reference_line, scene_neighbours, spoken_dialogue_problem, subtitle_terms, subtitle_text, verify_dialogue_drafts,
     wording_references, written_clocks,
 )
+from services.voice_gender import sync_project_genders
 from translation_api import PendingTranslation, cached_model_path, commit_translations, load_glossary, pending_translations, save_translated_lines
 
 router = APIRouter(
@@ -382,6 +383,7 @@ def checked_contextual_lines(lines, segments, terms, source, references, *, firs
 @router.post("/{pid}/translate-local-preview/{segment_id}")
 def preview_local_translation(pid: str, segment_id: str, source: Literal["zho_Hans", "zho_Hant"] = "zho_Hans"):
     project = json.loads(project_file(pid).read_text(encoding="utf-8"))
+    sync_project_genders(project)
     segments = project.get("segments", [])
     match = next(((index, row) for index, row in enumerate(segments) if str(row.get("id")) == segment_id), None)
     if match is None:
@@ -416,6 +418,7 @@ def preview_local_translation(pid: str, segment_id: str, source: Literal["zho_Ha
 def translate_editor_batch(pid: str, body: EditorTranslationRequest):
     path = project_file(pid)
     project = json.loads(path.read_text(encoding="utf-8"))
+    sync_project_genders(project)
     video = project.get("video")
     if "video" in body.model_fields_set and body.video != video:
         raise HTTPException(409, "The source video changed. Reopen the project.")
@@ -534,6 +537,7 @@ def translate_local_next(pid: str, body: TranslateRequest):
         project = json.loads(
             file.read_text(encoding="utf-8")
         )
+        sync_project_genders(project)
 
         video = project.get("video")
         segments = project.get("segments", [])

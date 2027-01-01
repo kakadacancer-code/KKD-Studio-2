@@ -1,4 +1,5 @@
 import type { SubtitleSegment } from "./SubtitleEditor";
+import { waitForGenderWrites } from "./voiceGender.ts";
 
 type VoiceSettings = { voices?: Record<string, string>; rate?: number; video?: string | null };
 type VoiceBatch = {
@@ -135,9 +136,16 @@ export async function generateKhmerVoices(
   projectId: string, settings: VoiceSettings, onRows: VoiceUpdate, onStatus: (message: string) => void = () => {},
 ): Promise<VoiceBatch> {
   const started = performance.now();
-  const api = import.meta.env.DEV ? "http://localhost:8000" : "";
+  const api = (() => {
+    try {
+      return import.meta.env.DEV ? "http://localhost:8000" : "";
+    } catch {
+      return "http://localhost:8000";
+    }
+  })();
   const path = api + "/api/projects/" + encodeURIComponent(projectId) + "/dub-next";
   const start = () => postVoiceBatch(path + "/v3", { ...settings, limit: 100 });
+  await waitForGenderWrites();
   let response: Response;
   try {
     response = await start();

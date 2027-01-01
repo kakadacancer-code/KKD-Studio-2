@@ -6,9 +6,33 @@ import {
   Trash2, Undo2, Download, Grip,
 } from "lucide-react";
 
-import "./TimelineEditor.css";
-
 const API = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+const TIMELINE_CARD =
+  "mt-[18px] rounded-[18px] border border-[rgba(139,92,246,0.26)] p-5 text-text shadow-[0_16px_38px_rgba(2,6,18,0.32),0_0_30px_rgba(124,92,255,0.08)] [background:radial-gradient(520px_240px_at_100%_0%,rgba(45,212,191,0.1),transparent_65%),radial-gradient(480px_260px_at_0%_100%,rgba(139,92,246,0.12),transparent_65%),rgba(13,22,40,0.78)] max-[640px]:rounded-[15px] max-[640px]:p-3.5";
+
+const TIMELINE_TITLE =
+  "mt-0 mb-1 w-fit bg-[linear-gradient(105deg,#fff,#99f6e4_55%,#a5b4fc)] bg-clip-text text-[17px] font-bold tracking-[-0.015em] text-transparent";
+
+const TIMELINE_ACTION =
+  "inline-flex cursor-pointer items-center gap-[7px] rounded-[10px] border border-line-strong bg-[rgba(255,255,255,0.045)] px-3 py-[9px] text-xs font-medium text-text transition-[transform,background,border-color,color,box-shadow] duration-[180ms] ease-spring disabled:opacity-40 enabled:hover:-translate-y-0.5 enabled:hover:border-[rgba(94,234,212,0.55)] enabled:hover:bg-[linear-gradient(120deg,rgba(45,212,191,0.24),rgba(99,102,241,0.22))] enabled:hover:text-white enabled:hover:shadow-[0_8px_20px_rgba(2,6,18,0.3),0_0_18px_rgba(45,212,191,0.2)]";
+
+const TIMELINE_EXPORT =
+  "relative isolate inline-flex cursor-pointer items-center gap-[7px] overflow-hidden rounded-[10px] border border-[rgba(255,232,190,0.5)] bg-[image:var(--grad-warm)] bg-[length:220%_220%] px-3 py-[9px] text-xs font-bold text-white shadow-[var(--glow-warm)] animate-[kkd-gradient-pan_5s_ease_infinite] transition-[transform,box-shadow,filter] duration-200 ease-spring before:pointer-events-none before:absolute before:-top-[30%] before:-bottom-[30%] before:left-0 before:w-[45%] before:bg-[linear-gradient(105deg,transparent,rgba(255,255,255,0.45),transparent)] before:-translate-x-[170%] before:skew-x-[-18deg] before:animate-[kkd-sheen-loop_5.2s_ease-in-out_infinite] before:content-[''] disabled:animate-none disabled:opacity-40 disabled:before:hidden enabled:hover:-translate-y-0.5 enabled:hover:border-[rgba(255,236,200,0.7)] enabled:hover:shadow-[0_14px_34px_rgba(251,113,133,0.42),0_0_28px_rgba(251,191,36,0.3)] enabled:hover:brightness-[1.06]";
+
+const TIMELINE_TRIM =
+  "mt-[18px] flex flex-wrap items-end gap-3 rounded-[13px] border border-[rgba(139,92,246,0.24)] bg-[radial-gradient(320px_160px_at_100%_0%,rgba(45,212,191,0.08),transparent_70%),rgba(25,38,61,0.68)] p-4";
+
+const TIMELINE_LABEL = "flex flex-col gap-1.5 text-xs text-[#b8c7df]";
+
+const TIMELINE_INPUT =
+  "w-[145px] rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] px-2.5 py-[9px] text-text outline-none focus:border-[rgba(125,211,252,0.65)] focus:shadow-[0_0_0_3px_rgba(34,211,238,0.14)]";
+
+const TIMELINE_CLIP =
+  "flex min-w-[45px] shrink basis-0 cursor-grab flex-col items-start justify-center gap-[5px] overflow-hidden rounded-[9px] border border-[rgba(147,179,232,0.55)] bg-[linear-gradient(145deg,#3f5d92,#2d4673)] p-[9px] text-left text-white transition-[transform,filter,box-shadow] duration-[180ms] ease-spring hover:-translate-y-px hover:brightness-[1.1] hover:shadow-[0_6px_16px_rgba(2,6,18,0.35)] [&_strong]:text-[11px] [&_strong]:whitespace-nowrap [&_small]:text-[11px] [&_small]:whitespace-nowrap";
+
+const TIMELINE_CLIP_SELECTED =
+  "flex min-w-[45px] shrink basis-0 cursor-grab flex-col items-start justify-center gap-[5px] overflow-hidden rounded-[9px] border border-[rgba(147,179,232,0.55)] bg-[linear-gradient(140deg,#7c5cff,#4c3b85_55%,#0e7490)] bg-[length:200%_200%] p-[9px] text-left text-white shadow-[0_0_22px_rgba(139,92,246,0.45)] outline-2 outline-[#c4b5fd] animate-[kkd-gradient-pan_6s_ease_infinite] transition-[transform,filter,box-shadow] duration-[180ms] ease-spring hover:-translate-y-px hover:brightness-[1.1] [&_strong]:text-[11px] [&_strong]:whitespace-nowrap [&_small]:text-[11px] [&_small]:whitespace-nowrap";
 
 export type TimelineClip = {
   id: string;
@@ -403,7 +427,7 @@ export default function TimelineEditor({
 
   if (!clips.length) {
     return (
-      <section className="kkd-timeline">
+      <section className={TIMELINE_CARD}>
         <h3>Video Timeline</h3>
         <p>Import a video to start editing.</p>
       </section>
@@ -411,24 +435,25 @@ export default function TimelineEditor({
   }
 
   return (
-    <section className="kkd-timeline">
-      <div className="kkd-timeline-header">
+    <section className={TIMELINE_CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-[15px]">
         <div>
-          <h3>Video Timeline Editor</h3>
-          <p>Split, trim, reorder, and export video clips.</p>
+          <h3 className={TIMELINE_TITLE}>Video Timeline Editor</h3>
+          <p className="m-0 text-xs text-muted">Split, trim, reorder, and export video clips.</p>
         </div>
 
-        <div className="kkd-timeline-actions">
-          <button onClick={togglePlay} disabled={busy}>
+        <div className="flex flex-wrap gap-[7px]">
+          <button className={TIMELINE_ACTION} onClick={togglePlay} disabled={busy}>
             <Play size={15} /> / <Pause size={15} />
             Play
           </button>
 
-          <button onClick={split} disabled={busy}>
+          <button className={TIMELINE_ACTION} onClick={split} disabled={busy}>
             <Scissors size={16} /> Split
           </button>
 
           <button
+            className={TIMELINE_ACTION}
             onClick={removeSelected}
             disabled={busy || clips.length === 1}
           >
@@ -436,56 +461,57 @@ export default function TimelineEditor({
           </button>
 
           <button
+            className={TIMELINE_ACTION}
             onClick={undo}
             disabled={busy || !history.length}
           >
             <Undo2 size={16} /> Undo
           </button>
 
-          <button onClick={saveTimeline} disabled={busy}>
+          <button className={TIMELINE_ACTION} onClick={saveTimeline} disabled={busy}>
             <Save size={16} /> Save
           </button>
         </div>
       </div>
 
-      <form className="kkd-trim-controls" onSubmit={(event) => {
+      <form className={TIMELINE_TRIM} onSubmit={(event) => {
         event.preventDefault();
         keepRange();
       }}>
-        <strong>Cut from source video · {timestamp(duration)}</strong>
-        <label>
+        <strong className="w-full text-[13px]">Cut from source video · {timestamp(duration)}</strong>
+        <label className={TIMELINE_LABEL}>
           Start time (hh:mm:ss)
-          <input value={cutStart} onChange={(event) => {
+          <input className={TIMELINE_INPUT} value={cutStart} onChange={(event) => {
             setCutStart(event.target.value);
             setCutError("");
           }} disabled={busy} />
         </label>
-        <label>
+        <label className={TIMELINE_LABEL}>
           Clip length (hh:mm:ss)
-          <input value={cutLength} onChange={(event) => {
+          <input className={TIMELINE_INPUT} value={cutLength} onChange={(event) => {
             setCutLength(event.target.value);
             setCutError("");
           }} disabled={busy} />
         </label>
-        <button className="kkd-export-button" type="submit" disabled={busy}>
+        <button className={TIMELINE_EXPORT} type="submit" disabled={busy}>
           <Scissors size={16} /> Keep only this range
         </button>
-        <button className="kkd-export-button" type="button" disabled={busy} onClick={() => keepRange(true)}>
+        <button className={TIMELINE_EXPORT} type="button" disabled={busy} onClick={() => keepRange(true)}>
           Cut and dub
         </button>
-        <small>Cut and dub creates a clip project, transcribes its dialogue, translates it into Khmer, and generates voices.</small>
-        {cutError && <p className="kkd-cut-error" role="alert">{cutError}</p>}
+        <small className="basis-full text-[11.5px] leading-[1.55] text-muted">Cut and dub creates a clip project, transcribes its dialogue, translates it into Khmer, and generates voices.</small>
+        {cutError && <p className="m-0 w-full text-[13px] text-[#ffc2b3]" role="alert">{cutError}</p>}
       </form>
 
-      <div className="kkd-timeline-ruler">
+      <div className="mx-0 mt-[22px] mb-[9px] flex justify-between text-xs text-[#a5b3ce]">
         <span>{timestamp(0)}</span>
         <span>Edited duration: {timestamp(total)}</span>
         <span>{timestamp(total)}</span>
       </div>
 
-      <div className="kkd-timeline-scroll">
+      <div className="overflow-x-auto pt-2 pb-3.5">
         <div
-          className="kkd-timeline-track"
+          className="relative flex h-[98px] min-w-[620px] gap-[3px] rounded-xl border border-[rgba(139,92,246,0.34)] bg-[linear-gradient(180deg,rgba(12,22,40,0.92),rgba(7,13,25,0.92))] p-[9px_4px] shadow-[inset_0_0_32px_rgba(2,6,18,0.55),0_0_24px_rgba(124,92,255,0.08)]"
           onClick={(event) => {
             if (event.target !== event.currentTarget) return;
 
@@ -494,7 +520,7 @@ export default function TimelineEditor({
           }}
         >
           <div
-            className="kkd-playhead"
+            className="pointer-events-none absolute -top-2 -bottom-2 z-[3] w-0.5 bg-[#fbbf24] shadow-[0_0_10px_rgba(251,191,36,0.8),0_0_22px_rgba(251,191,36,0.35)] before:ml-[-4px] before:block before:size-2.5 before:rounded-full before:bg-[#fbbf24] before:shadow-[0_0_12px_rgba(251,191,36,0.9)] before:animate-[kkd-pulse-dot_1.8s_ease-in-out_infinite] before:content-['']"
             style={{ left: `${total ? playhead / total * 100 : 0}%` }}
           />
 
@@ -505,8 +531,8 @@ export default function TimelineEditor({
               draggable
               className={
                 selected === clip.id
-                  ? "kkd-timeline-clip selected"
-                  : "kkd-timeline-clip"
+                  ? TIMELINE_CLIP_SELECTED
+                  : TIMELINE_CLIP
               }
               style={{
                 flexGrow: clip.end - clip.start,
@@ -547,7 +573,7 @@ export default function TimelineEditor({
       </div>
 
       <input
-        className="kkd-timeline-seeker"
+        className="mt-2 block w-full accent-[#a78bfa]"
         aria-label="Timeline playhead"
         type="range"
         min={0}
@@ -557,18 +583,19 @@ export default function TimelineEditor({
         onChange={(event) => seek(Number(event.target.value))}
       />
 
-      <p className="kkd-timeline-hint">
+      <p className="text-xs text-muted">
         Drag a clip onto another to reorder it. Use the slider to
         choose a playhead position, then press Split.
       </p>
 
       {selectedClip && (
-        <div className="kkd-trim-controls">
-          <strong>Selected clip trim</strong>
+        <div className={TIMELINE_TRIM}>
+          <strong className="w-full text-[13px]">Selected clip trim</strong>
 
-          <label>
+          <label className={TIMELINE_LABEL}>
             Source start (seconds)
             <input
+              className={TIMELINE_INPUT}
               type="number"
               step={0.1}
               min={0}
@@ -580,9 +607,10 @@ export default function TimelineEditor({
             />
           </label>
 
-          <label>
+          <label className={TIMELINE_LABEL}>
             Source end (seconds)
             <input
+              className={TIMELINE_INPUT}
               type="number"
               step={0.1}
               min={0}
@@ -596,8 +624,8 @@ export default function TimelineEditor({
         </div>
       )}
 
-      <div className="kkd-export-controls">
-        <label>
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
             checked={useDubbed}
@@ -607,7 +635,7 @@ export default function TimelineEditor({
         </label>
 
         <button
-          className="kkd-export-button"
+          className={TIMELINE_EXPORT}
           onClick={exportVideo}
           disabled={busy}
         >
@@ -616,14 +644,14 @@ export default function TimelineEditor({
       </div>
 
       {dirty && (
-        <p className="kkd-unsaved">You have unsaved timeline changes.</p>
+        <p className="mt-3 rounded-[9px] border border-[rgba(251,191,36,0.3)] bg-[rgba(251,191,36,0.1)] px-3 py-[9px] text-[#fde68a]">You have unsaved timeline changes.</p>
       )}
 
-      {message && <p className="kkd-status">{message}</p>}
+      {message && <p className="mt-3 text-[13px] text-[#aebcd5]">{message}</p>}
 
       {editedUrl && (
-        <div className="kkd-export-result">
-          <h4>Export Preview</h4>
+        <div className="mt-[18px] grid justify-items-start gap-3 rounded-xl border border-[rgba(52,211,153,0.32)] bg-[linear-gradient(105deg,rgba(16,185,129,0.14),rgba(45,212,191,0.08))] p-4">
+          <h4 className="m-0 font-bold">Export Preview</h4>
 
           <video
             controls
@@ -631,7 +659,10 @@ export default function TimelineEditor({
             style={{ width: "100%", maxWidth: 600 }}
           />
 
-          <a href={`${API}/api/projects/${projectId}/download-edited`}>
+          <a
+            className="rounded-[9px] bg-[image:var(--grad-cool)] bg-[length:220%_220%] px-[13px] py-[9px] font-semibold text-white no-underline shadow-[0_8px_20px_rgba(45,212,191,0.28)] animate-[kkd-gradient-pan_6s_ease_infinite]"
+            href={`${API}/api/projects/${projectId}/download-edited`}
+          >
             Download final MP4
           </a>
         </div>

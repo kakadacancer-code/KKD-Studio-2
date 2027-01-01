@@ -11,6 +11,7 @@ from typing import NamedTuple
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from project_activity import json_write_lock, write_json_file
+from services.voice_gender import sync_project_genders
 from services.voice_metadata import clear_voice
 
 ROOT = Path(__file__).resolve().parent
@@ -58,9 +59,11 @@ def project_path(pid: str) -> Path:
 def load_project(pid: str) -> dict:
     path = project_path(pid)
 
-    return json.loads(
+    project = json.loads(
         path.read_text(encoding="utf-8")
     )
+    sync_project_genders(project)
+    return project
 
 
 def save_project(project: dict) -> None:
@@ -188,6 +191,7 @@ def save_translated_lines(path, video, results, *, backup=None):
         project = json.loads(path.read_text(encoding="utf-8"))
         if project.get("video") != video:
             return project, []
+        sync_project_genders(project)
         segments = project.get("segments", [])
         changes = []
         for line, translated in results:

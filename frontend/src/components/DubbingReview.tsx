@@ -7,9 +7,33 @@ import {
 } from "lucide-react";
 
 import type { SubtitleSegment } from "./SubtitleEditor";
-import "./DubbingReview.css";
+import { HINT } from "./tailwindClasses";
 
 const API = import.meta.env.DEV ? "http://localhost:8000" : "";
+
+const REVIEW_CARD =
+  "mt-[18px] rounded-[18px] border border-[rgba(139,92,246,0.26)] p-5 shadow-[0_16px_38px_rgba(2,6,18,0.32),0_0_30px_rgba(124,92,255,0.08)] [background:radial-gradient(520px_240px_at_100%_0%,rgba(139,92,246,0.12),transparent_65%),radial-gradient(460px_240px_at_0%_100%,rgba(34,211,238,0.08),transparent_65%),rgba(13,22,40,0.78)] max-[640px]:rounded-[15px] max-[640px]:p-3.5";
+
+const REVIEW_SAVE =
+  "relative isolate flex items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-[rgba(210,224,255,0.42)] bg-[image:var(--grad-primary)] bg-[length:220%_220%] px-[13px] py-[9px] text-xs font-bold text-white shadow-[var(--glow-primary)] animate-[kkd-gradient-pan_6s_ease_infinite] transition-[transform,box-shadow,filter] duration-200 ease-spring before:pointer-events-none before:absolute before:-top-[30%] before:-bottom-[30%] before:left-0 before:w-[45%] before:bg-[linear-gradient(105deg,transparent,rgba(255,255,255,0.42),transparent)] before:-translate-x-[170%] before:skew-x-[-18deg] before:animate-[kkd-sheen-loop_5.2s_ease_infinite] before:content-[''] disabled:animate-none disabled:before:hidden enabled:hover:-translate-y-0.5 enabled:hover:border-[rgba(186,230,253,0.65)] enabled:hover:shadow-[0_12px_30px_rgba(99,102,241,0.45),0_0_24px_rgba(34,211,238,0.3)] enabled:hover:brightness-[1.06]";
+
+const REVIEW_SUMMARY_ITEM =
+  "flex items-center gap-[7px] rounded-full border border-[rgba(148,163,184,0.24)] bg-[linear-gradient(120deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-[11px] py-[7px] text-xs text-[#b9c8e0] transition-[transform,border-color,box-shadow] duration-[180ms] ease-spring hover:-translate-y-0.5 hover:border-[rgba(139,92,246,0.45)] hover:shadow-[0_8px_18px_rgba(2,6,18,0.28)]";
+
+const REVIEW_LINE =
+  "rounded-[14px] border border-line bg-[rgba(25,38,61,0.66)] p-4 transition-[transform,border-color,box-shadow] duration-[220ms] ease-spring hover:-translate-y-0.5 hover:border-[rgba(139,92,246,0.38)] hover:shadow-[0_12px_28px_rgba(2,6,18,0.34),0_0_22px_rgba(124,92,255,0.12)]";
+
+const REVIEW_STATUS_READY =
+  "rounded-full border border-[rgba(52,211,153,0.28)] bg-[rgba(52,211,153,0.14)] px-[9px] py-[5px] text-[11px] font-semibold text-[#86efac] shadow-[0_0_14px_rgba(52,211,153,0.18)]";
+
+const REVIEW_STATUS_WARNING =
+  "rounded-full border border-[rgba(251,191,36,0.28)] bg-[rgba(251,191,36,0.12)] px-[9px] py-[5px] text-[11px] font-semibold text-[#fcd9a4] shadow-[0_0_14px_rgba(251,191,36,0.16)]";
+
+const REVIEW_TIME_INPUT =
+  "w-[120px] rounded-lg border border-line-strong bg-[rgba(7,13,25,0.72)] px-2.5 py-[9px] text-text outline-none focus:border-[rgba(124,92,255,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.14)]";
+
+const REVIEW_ACTION =
+  "flex items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-white/5 px-[13px] py-[9px] text-xs font-medium text-text transition-[transform,background,border-color,color,box-shadow] duration-[180ms] ease-spring enabled:hover:-translate-y-0.5 enabled:hover:border-[rgba(125,211,252,0.55)] enabled:hover:bg-[linear-gradient(120deg,rgba(139,92,246,0.28),rgba(34,211,238,0.2))] enabled:hover:text-white enabled:hover:shadow-[0_8px_20px_rgba(2,6,18,0.3),0_0_18px_rgba(34,211,238,0.16)]";
 
 type VoiceLine = SubtitleSegment & {
   audio?: string | null;
@@ -310,14 +334,17 @@ export default function DubbingReview({
   }).length;
 
   return (
-    <section className="kkd-review">
-      <div className="kkd-review-heading">
+    <section className={REVIEW_CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3>
-            <Headphones size={20} />
+          <h3 className="mt-0 mb-1 flex w-fit items-center gap-2.5 bg-[linear-gradient(105deg,#fff,#c4b5fd_62%,#67e8f9)] bg-clip-text text-[17px] font-bold tracking-[-0.015em] text-transparent">
+            <Headphones
+              size={20}
+              className="box-content rounded-[9px] border border-[rgba(167,139,250,0.42)] bg-[linear-gradient(135deg,rgba(139,92,246,0.62),rgba(34,211,238,0.42))] p-1.5 text-white shadow-[0_0_18px_rgba(124,92,255,0.28)]"
+            />
             Dubbing Synchronization Review
           </h3>
-          <p>
+          <p className="m-0 text-[13px] text-muted">
             Listen to each translated voice and
             compare it with the movie dialogue window.
           </p>
@@ -326,33 +353,33 @@ export default function DubbingReview({
         <button
           onClick={saveTimings}
           disabled={!dirty || busy}
-          className="kkd-review-save"
+          className={REVIEW_SAVE}
         >
           <Save size={16} />
           Save Timings
         </button>
       </div>
 
-      <div className="kkd-review-summary">
-        <span>
-          <CheckCircle2 size={16} />
+      <div className="mx-0 my-[18px] flex flex-wrap gap-2.5">
+        <span className={REVIEW_SUMMARY_ITEM}>
+          <CheckCircle2 size={16} className="text-[#5eead4] [filter:drop-shadow(0_0_8px_rgba(45,212,191,0.55))]" />
           {rows.length} dialogue lines
         </span>
 
-        <span>
-          <AlertTriangle size={16} />
+        <span className={REVIEW_SUMMARY_ITEM}>
+          <AlertTriangle size={16} className="text-[#fcd34d] [filter:drop-shadow(0_0_8px_rgba(251,191,36,0.5))]" />
           {problemCount} lines to review
         </span>
       </div>
 
       {dirty && (
-        <p className="kkd-review-warning">
+        <p className="m-0 mb-3.5 rounded-[10px] border border-[rgba(251,191,36,0.26)] bg-[rgba(251,191,36,0.1)] px-3 py-2.5 text-[13px] text-[#f4d19a] shadow-[0_0_18px_rgba(251,191,36,0.1)]">
           Unsaved timing changes. Save before rendering.
         </p>
       )}
 
       <DialoguePages rows={rows} label="Dubbing review pages">{(pageRows, offset) => (
-        <div className="kkd-review-list">
+        <div className="grid max-h-[650px] gap-3 overflow-y-auto pr-[3px]">
           {pageRows.map((row, index) => {
             const check = checksById.get(row.id);
 
@@ -372,36 +399,37 @@ export default function DubbingReview({
             );
 
             return (
-              <div className="kkd-review-line" key={row.id}>
-                <div className="kkd-review-line-header">
-                  <strong>
+              <div className={REVIEW_LINE} key={row.id}>
+                <div className="flex items-center justify-between gap-2.5">
+                  <strong className="text-[13px]">
                     #{offset + index + 1} · {row.speaker}
                   </strong>
 
                   <span
                     className={
                       currentStatus === "Ready"
-                        ? "kkd-review-status ready"
-                        : "kkd-review-status warning"
+                        ? REVIEW_STATUS_READY
+                        : REVIEW_STATUS_WARNING
                     }
                   >
                     {currentStatus}
                   </span>
                 </div>
 
-                <p className="kkd-review-original">
+                <p className="text-[13px] text-muted">
                   {row.original}
                 </p>
 
-                <p className="kkd-review-translation">
+                <p className="text-[15px] leading-[1.7] text-[#e0d4ff]">
                   {row.translated ||
                     "Translate this dialogue first"}
                 </p>
 
-                <div className="kkd-review-timing">
-                  <label>
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="grid gap-1.5 text-xs text-[#b9c7df]">
                     Start (sec)
                     <input
+                      className={REVIEW_TIME_INPUT}
                       type="number"
                       step="0.01"
                       value={row.start}
@@ -415,9 +443,10 @@ export default function DubbingReview({
                     />
                   </label>
 
-                  <label>
+                  <label className="grid gap-1.5 text-xs text-[#b9c7df]">
                     End (sec)
                     <input
+                      className={REVIEW_TIME_INPUT}
                       type="number"
                       step="0.01"
                       value={row.end}
@@ -431,7 +460,7 @@ export default function DubbingReview({
                     />
                   </label>
 
-                  <div className="kkd-review-durations">
+                  <div className="grid gap-[5px] text-xs text-[#a9b8d5]">
                     Window: {Math.max(0, windowLength).toFixed(2)}s
                     <span>
                       Khmer voice: {voiceLength.toFixed(2)}s
@@ -439,8 +468,9 @@ export default function DubbingReview({
                   </div>
                 </div>
 
-                <div className="kkd-review-buttons">
+                <div className="mt-[15px] flex flex-wrap gap-2.5">
                   <button
+                    className={REVIEW_ACTION}
                     onClick={() => playVoice(row)}
                     disabled={!canPreview}
                   >
@@ -449,6 +479,7 @@ export default function DubbingReview({
                   </button>
 
                   <button
+                    className={REVIEW_ACTION}
                     onClick={() => previewScene(row)}
                     disabled={!canPreview}
                   >
@@ -464,7 +495,7 @@ export default function DubbingReview({
       )}</DialoguePages>
 
       {!rows.length && (
-        <p className="hint">
+        <p className={HINT}>
           Transcribe your Chinese video first to see
           dialogue lines here.
         </p>
@@ -473,14 +504,14 @@ export default function DubbingReview({
       <audio
         ref={audioRef}
         controls
-        className="kkd-review-audio"
+        className="mt-5 w-full max-w-[500px]"
       />
 
       {message && (
-        <p className="kkd-review-message">{message}</p>
+        <p className="mt-3 rounded-[9px] border border-[rgba(251,191,36,0.28)] bg-[rgba(251,191,36,0.1)] px-3 py-2.5 text-[13px] text-[#fde68a]">{message}</p>
       )}
 
-      <p className="hint">
+      <p className={HINT}>
         If a voice is too long, shorten its Khmer
         translation in Subtitle Editor and regenerate it.
         Scene Preview only lowers the original soundtrack
