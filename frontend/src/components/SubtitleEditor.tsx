@@ -3,12 +3,8 @@ import LocalTranslateButton from "./LocalTranslateButton";
 import type { TranslationChange } from "./localTranslationClient";
 import { generateKhmerVoices, voiceBatchMessage } from "./khmerVoiceClient";
 import {
-  GENDER_OPTIONS,
-  clearGenderDrafts,
   genderForRow,
   genderLabel,
-  genderRowIds,
-  trackGenderWrite,
 } from "./voiceGender";
 
 import { useMemo, useState } from "react";
@@ -21,8 +17,8 @@ const ROW_FIELD =
 const ROW_INPUT =
   `${ROW_FIELD} border border-line-strong bg-[rgba(7,13,25,0.72)] text-text`;
 
-const ROW_GENDER =
-  `${ROW_FIELD} border border-[rgba(124,92,255,0.45)] bg-[rgba(124,92,255,0.12)] text-[#e5dcff] shadow-[0_0_14px_rgba(124,92,255,0.18)]`;
+const ROW_VOICE =
+  `${ROW_FIELD} border border-[rgba(124,92,255,0.35)] bg-[rgba(124,92,255,0.1)] text-[#e5dcff]`;
 
 const SPECIAL_ACTION_BASE =
   "relative isolate inline-flex items-center gap-[7px] overflow-hidden rounded-[10px] border px-3 py-[9px] text-xs font-bold text-white transition-[transform,box-shadow,filter] duration-200 ease-spring before:pointer-events-none before:absolute before:-top-[30%] before:-bottom-[30%] before:left-0 before:w-[45%] before:bg-[linear-gradient(105deg,transparent,rgba(255,255,255,0.42),transparent)] before:-translate-x-[170%] before:skew-x-[-18deg] before:animate-[kkd-sheen-loop_5.2s_ease-in-out_infinite] before:content-[''] disabled:animate-none disabled:before:hidden enabled:hover:-translate-y-0.5 enabled:hover:brightness-[1.07] enabled:hover:saturate-[1.1]";
@@ -102,39 +98,6 @@ export default function SubtitleEditor({
         && !segments.find(row => row.id === id)?.translated?.trim();
       return { ...current, [id]: { ...draft, ...(keepEmpty ? { translated: "" } : {}), [field]: value } };
     });
-  }
-
-  async function changeGender(id: string, gender: string) {
-    const row = rows.find(item => item.id === id);
-    if (!row) return;
-    const targetIds = genderRowIds(rows, row);
-    setBusy(true);
-    setMessage(`Saving ${genderLabel(gender)}...`);
-    try {
-      // A renamed character must be saved before applying the gender to all of its lines.
-      if (Object.values(drafts).some(draft => draft.speaker !== undefined)) {
-        await persistDrafts();
-      }
-      const data = await trackGenderWrite(
-        send(
-          `/api/projects/${projectId}/gender`,
-          "PUT",
-          { segment_id: id, gender },
-        ),
-      );
-      onUpdated(data.segments);
-      setDrafts(current => clearGenderDrafts(current, targetIds));
-      const changed = Array.isArray(data.changed) ? data.changed.length : 0;
-      setMessage(
-        changed
-          ? `${genderLabel(gender)}. Updated ${changed} ${changed === 1 ? "line" : "lines"}; old clips with another voice were cleared. Generate voices before rendering.`
-          : `${genderLabel(gender)}.`
-      );
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function send(
@@ -451,7 +414,7 @@ export default function SubtitleEditor({
       <div className="flex flex-wrap items-center justify-between gap-5">
         <div>
           <h3 className="mt-0 mb-1 w-fit bg-[linear-gradient(105deg,#fff,#c4b5fd_65%,#67e8f9)] bg-clip-text text-[17px] font-bold tracking-[-0.015em] text-transparent">AI Speech & Subtitle Editor</h3>
-          <p className="m-0 text-xs text-muted">Detect Chinese speech, then edit Khmer translations and each character's gender voice.</p>
+          <p className="m-0 text-xs text-muted">Detect Chinese speech, then edit Khmer translations. Each line's gender voice follows the movie speaker automatically.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -557,7 +520,7 @@ export default function SubtitleEditor({
               <div className="grid min-w-[940px] grid-cols-[150px_135px_190px_minmax(200px,1fr)_minmax(220px,1.1fr)] items-start gap-2.5 border-b border-line bg-[linear-gradient(100deg,rgba(139,92,246,0.2),rgba(34,211,238,0.12))] p-2.5 text-[11px] font-semibold tracking-[0.02em] text-[#d6def2]">
                 <span>Time</span>
                 <span>Speaker</span>
-                <span>Character / AI Voice</span>
+                <span>AI Voice (auto)</span>
                 <span>Chinese Dialogue</span>
                 <span>Khmer Translation</span>
               </div>
@@ -612,23 +575,13 @@ export default function SubtitleEditor({
                       }
                     />
 
-                    <select
-                      className={ROW_GENDER}
-                      aria-label={`AI voice for ${row.speaker || "Speaker 1"}`}
-                      title="The AI voice is chosen automatically from the character gender. Changing a named character changes all of their lines. Voice changes save immediately."
-                      disabled={busy}
-                      value={genderForRow(row)}
-                      onChange={(event) => {
-                        const gender = event.target.value;
-                        if (gender) void changeGender(row.id, gender);
-                      }}
+                    <div
+                      className={ROW_VOICE}
+                      aria-label={`Automatic AI voice for ${row.speaker || "Speaker 1"}`}
+                      title="Automatically follows the original movie speaker: female voices use Sreymom, male voices use Piseth."
                     >
-                      {GENDER_OPTIONS.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                      {genderLabel(genderForRow(row))}
+                    </div>
 
                     <textarea
                       className={`${ROW_INPUT} min-h-[74px] resize-y`}

@@ -33,6 +33,8 @@ GENDER_VOICES = {
 }
 VOICE_GENDERS = {voice: gender for gender, voice in GENDER_VOICES.items()}
 SUPPORTED_VOICES = frozenset(GENDER_VOICES.values())
+GENDER_SOURCE_MANUAL = "manual"
+GENDER_SOURCE_DETECTED = "detected"
 
 _GENDER_ALIASES = {
     "female": "female",
@@ -167,7 +169,7 @@ def display_gender(project, row):
     return segment_gender(project, row) or gender_for_voice(resolved_voice(project, row)) or "male"
 
 
-def _set_row_gender(row, gender):
+def _set_row_gender(row, gender, *, source=None):
     """Set an explicit row gender and keep its voice/clip consistent.
 
     Returns True when any visible field of the row changed.
@@ -188,6 +190,61 @@ def _set_row_gender(row, gender):
     if row.get("voice") != expected_voice:
         row["voice"] = expected_voice
         changed = True
+    if source is not None and row.get("gender_source") != source:
+        row["gender_source"] = source
+        changed = True
+    return changed
+
+
+def apply_detected_genders(project, detected):
+    """Apply movie-audio gender detections to subtitle rows.
+
+    ``detected`` maps a segment id to ``"female"`` or ``"male"``.  Generic
+    placeholder lines are updated independently.  A named character receives
+    the majority detected gender across its lines and the character map is
+    updated, so one character always keeps one voice that matches the movie.
+    """
+    rows = project.get("segments")
+    if not isinstance(rows, list) or not detected:
+        return False
+
+    existing_map = speaker_genders(project)
+    direct = {}
+    named_votes = {}
+    for row in rows:
+        gender = normalize_gender(detected.get(str(row.get("id"))))
+        if not gender:
+            continue
+        name = speaker_name(row)
+        if name and not is_generic_speaker(name):
+            named_votes.setdefault(name, []).append(gender)
+        else:
+            direct[str(row.get("id"))] = gender
+
+    changed = False
+    new_map = dict(existing_map)
+    for name, votes in named_votes.items():
+        counts = Counter(votes)
+        top = max(counts.values())
+        new_map[name] = next(gender for gender in votes if counts[gender] == top)
+    if new_map != existing_map:
+        project["speaker_genders"] = new_map
+        changed = True
+
+    for row in rows:
+        name = speaker_name(row)
+        if name and not is_generic_speaker(name):
+            if name in new_map and name in named_votes:
+                if _set_row_gender(
+                    row,
+                    new_map[name],
+                    source=GENDER_SOURCE_DETECTED,
+                ):
+                    changed = True
+            continue
+        gender = direct.get(str(row.get("id")))
+        if gender and _set_row_gender(row, gender, source=GENDER_SOURCE_DETECTED):
+            changed = True
     return changed
 
 
@@ -324,12 +381,19 @@ def reconcile_genders(project, incoming_rows, old_rows_by_id):
 
     for row in incoming_rows:
         name = speaker_name(row)
+        old = old_rows_by_id.get(str(row.get("id")))
+        incoming_gender = normalize_gender(row.get("gender"))
+        explicit_change = (
+            incoming_gender
+            and (old is None or normalize_gender(old.get("gender")) != incoming_gender)
+        )
+        source = GENDER_SOURCE_MANUAL if explicit_change else None
         if name and not is_generic_speaker(name):
-            _set_row_gender(row, new_map[name])
+            _set_row_gender(row, new_map[name], source=source)
         else:
             explicit = normalize_gender(row.get("gender"))
             if explicit:
-                _set_row_gender(row, explicit)
+                _set_row_gender(row, explicit, source=source)
 
     return new_map
 
@@ -380,6 +444,6 @@ def set_speaker_gender(project, gender, *, speaker=None, segment_id=None):
 
     changed = []
     for row in targets:
-        if _set_row_gender(row, target_gender):
+        if _set_row_gender(row, target_gender, source=GENDER_SOURCE_MANUAL):
             changed.append(str(row.get("id")))
     return changed

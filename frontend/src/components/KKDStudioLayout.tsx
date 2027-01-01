@@ -14,7 +14,6 @@ import {
   Settings,
   Captions,
   Scissors,
-  ShieldCheck,
   X,
   Volume2,
   VolumeX,
@@ -49,10 +48,6 @@ const TAB_CLASSES = {
   timeline: {
     idle: `${TAB_BASE} border-transparent bg-transparent text-muted hover:bg-[rgba(255,255,255,0.04)] hover:text-text [&_svg]:text-[#99f6e4]`,
     active: `${TAB_BASE} border-[rgba(94,234,212,0.6)] bg-[linear-gradient(120deg,rgba(45,212,191,0.4),rgba(56,189,248,0.26))] bg-[length:220%_220%] text-white shadow-[0_0_0_1px_rgba(94,234,212,0.6),0_8px_20px_rgba(45,212,191,0.32)] animate-[kkd-gradient-pan_6s_ease_infinite] [&_svg]:text-[#99f6e4]`,
-  },
-  copyright: {
-    idle: `${TAB_BASE} border-transparent bg-transparent text-muted hover:bg-[rgba(255,255,255,0.04)] hover:text-text [&_svg]:text-[#fde68a]`,
-    active: `${TAB_BASE} border-[rgba(253,230,138,0.6)] bg-[linear-gradient(120deg,rgba(251,191,36,0.38),rgba(251,113,133,0.28))] bg-[length:220%_220%] text-white shadow-[0_0_0_1px_rgba(253,230,138,0.6),0_8px_20px_rgba(251,191,36,0.3)] animate-[kkd-gradient-pan_6s_ease_infinite] [&_svg]:text-[#fde68a]`,
   },
 } as const;
 
@@ -98,11 +93,10 @@ type Props = {
   dubbingProps: DubbingProjectProps;
   subtitleEditor?: ReactNode;
   timelineEditor?: ReactNode;
-  copyrightReview?: ReactNode;
 };
 
 type View = "home" | "video" | "settings";
-type Tab = "subtitle" | "timeline" | "copyright";
+type Tab = "subtitle" | "timeline";
 type SubtitleStyle = "modern" | "classic" | "neon";
 
 function mediaUrl(url?: string) {
@@ -138,7 +132,6 @@ export default function KKDStudioLayout({
   dubbingProps,
   subtitleEditor,
   timelineEditor,
-  copyrightReview,
 }: Props) {
 
 
@@ -488,19 +481,6 @@ export default function KKDStudioLayout({
                         Timeline
                       </button>
                     )}
-
-                    {copyrightReview && (
-                      <button
-                        type="button"
-                        className={tab === "copyright" ? TAB_CLASSES.copyright.active : TAB_CLASSES.copyright.idle}
-                        data-tool="copyright"
-                        aria-pressed={tab === "copyright"}
-                        onClick={() => setTab("copyright")}
-                      >
-                        <ShieldCheck size={16} />
-                        Copyright
-                      </button>
-                    )}
                   </div>
 
                   {/* SUBTITLE TIMELINE */}
@@ -595,13 +575,6 @@ export default function KKDStudioLayout({
                       {timelineEditor}
                     </div>
                   )}
-
-                  {tab === "copyright" &&
-                    copyrightReview && (
-                      <div className="min-w-0 p-[18px] max-[640px]:p-3">
-                        {copyrightReview}
-                      </div>
-                    )}
                 </div>
               </>
             )}

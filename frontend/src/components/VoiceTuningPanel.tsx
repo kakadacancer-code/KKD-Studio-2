@@ -4,11 +4,8 @@ import { Headphones, RefreshCw, SlidersHorizontal } from "lucide-react";
 
 import type { SubtitleSegment } from "./SubtitleEditor";
 import {
-  GENDER_OPTIONS,
   genderForRow,
   genderLabel,
-  genderRowIds,
-  trackGenderWrite,
   voiceForGender,
 } from "./voiceGender";
 
@@ -61,7 +58,6 @@ type TunedSegment = SubtitleSegment & {
 };
 
 type Settings = {
-  gender: string;
   rate: number;
 };
 
@@ -93,7 +89,6 @@ export default function VoiceTuningPanel({
 
   function existing(row: TunedSegment): Settings {
     return {
-      gender: genderForRow(row),
       rate: row.tts_rate ?? 0,
     };
   }
@@ -102,16 +97,11 @@ export default function VoiceTuningPanel({
     return drafts[row.id] ?? existing(row);
   }
 
-  function affectedRows(row: TunedSegment) {
-    const ids = new Set(genderRowIds(rows, row));
-    return rows.filter(target => ids.has(target.id));
-  }
-
   function clearDrafts(row: TunedSegment) {
-    const ids = new Set(affectedRows(row).map(target => target.id));
     setDrafts((previous) => {
+      if (!(row.id in previous)) return previous;
       const next = { ...previous };
-      for (const id of ids) delete next[id];
+      delete next[row.id];
       return next;
     });
   }
@@ -119,7 +109,7 @@ export default function VoiceTuningPanel({
   function change(
     row: TunedSegment,
     field: keyof Settings,
-    value: string | number
+    value: number
   ) {
     setDrafts((previous) => {
       const next = { ...previous };
@@ -129,93 +119,6 @@ export default function VoiceTuningPanel({
       } as Settings;
       return next;
     });
-  }
-
-  async function changeGender(row: TunedSegment, gender: string) {
-    const targets = affectedRows(row);
-    const targetIds = targets.map(target => target.id);
-    const previousDrafts = { ...drafts };
-
-    setDrafts(previous => {
-      const next = { ...previous };
-      for (const target of targets) {
-        next[target.id] = {
-          ...(previous[target.id] ?? existing(target)),
-          gender,
-        };
-      }
-      return next;
-    });
-
-    setBusyId(row.id);
-    setMessage(`Saving ${genderLabel(gender)}...`);
-
-    try {
-      const result = await trackGenderWrite((async () => {
-        const response = await fetch(
-          `${API}/api/projects/${projectId}/gender`,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ segment_id: row.id, gender }),
-          }
-        );
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            typeof data.detail === "string"
-              ? data.detail
-              : "Could not save character voice"
-          );
-        }
-
-        return data;
-      })());
-
-      if (!Array.isArray(result.segments)) {
-        throw new Error("Studio returned an incomplete gender result.");
-      }
-
-      const savedSegments = result.segments as TunedSegment[];
-      onUpdated(savedSegments);
-
-      setDrafts(previous => {
-        const next = { ...previous };
-        for (const id of targetIds) {
-          const draft = next[id];
-          if (!draft) continue;
-          const savedRow = savedSegments.find(item => item.id === id);
-          const savedGender = savedRow ? genderForRow(savedRow) : gender;
-          const savedRate = savedRow?.tts_rate ?? 0;
-          if (draft.gender === savedGender && draft.rate === savedRate) {
-            delete next[id];
-          } else {
-            next[id] = { ...draft, gender: savedGender };
-          }
-        }
-        return next;
-      });
-
-      const changed = Array.isArray(result.changed) ? result.changed.length : 0;
-      setMessage(
-        changed
-          ? `${genderLabel(gender)}. Updated ${changed} ${changed === 1 ? "line" : "lines"}; old clips with another voice were cleared. Regenerate the line(s) before rendering.`
-          : `${genderLabel(gender)}.`
-      );
-    } catch (error) {
-      setDrafts(previous => {
-        const next = { ...previous };
-        for (const id of targetIds) {
-          if (id in previousDrafts) next[id] = previousDrafts[id];
-          else delete next[id];
-        }
-        return next;
-      });
-      setMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusyId(null);
-    }
   }
 
   function statusFor(row: TunedSegment) {
@@ -231,8 +134,7 @@ export default function VoiceTuningPanel({
     const saved = existing(row);
 
     if (
-      selected.gender !== saved.gender ||
-      row.voice !== voiceForGender(selected.gender) ||
+      row.voice !== voiceForGender(genderForRow(row)) ||
       selected.rate !== saved.rate
     ) {
       return "Regenerate to apply changes";
@@ -274,8 +176,7 @@ export default function VoiceTuningPanel({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            gender: selected.gender,
-            voice: voiceForGender(selected.gender),
+            voice: voiceForGender(genderForRow(row)),
             rate: selected.rate,
           }),
         }
@@ -607,8 +508,9 @@ export default function VoiceTuningPanel({
             Khmer Voice Tuning
           </h3>
           <p className={`m-0 ${VOICE_MUTED}`}>
-            Choose each character's gender and speaking speed.
-            Female lines always use Sreymom and male lines always use Piseth.
+            Voices follow the original movie speaker automatically — female
+            movie voices use Sreymom and male movie voices use Piseth. Choose
+            speaking speed per line.
           </p>
         </div>
 
@@ -777,28 +679,12 @@ export default function VoiceTuningPanel({
                 </div>
 
                 <div className="flex flex-wrap items-end gap-3.5">
-                  <label className={VOICE_LABEL}>
-                    Character gender / AI voice
-                    <select
-                      className="rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] px-[10px] py-[9px] text-text outline-none focus:border-[rgba(125,211,252,0.65)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.16)]"
-                      aria-label={`Character gender for ${row.speaker || "Speaker 1"}`}
-                      value={chosen.gender}
-                      disabled={busyId !== null}
-                      onChange={(event) => {
-                        const gender = event.target.value;
-                        if (gender) void changeGender(row, gender);
-                      }}
-                    >
-                      {GENDER_OPTIONS.map((option) => (
-                        <option
-                          key={option.value}
-                          value={option.value}
-                        >
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className={VOICE_LABEL}>
+                    AI voice (auto from movie)
+                    <span className="rounded-[9px] border border-line-strong bg-[rgba(7,13,25,0.72)] px-[10px] py-[9px] text-[#e5dcff]">
+                      {genderLabel(genderForRow(row))}
+                    </span>
+                  </div>
 
                   <label className={VOICE_LABEL}>
                     Speaking speed: {chosen.rate > 0 ? "+" : ""}
@@ -876,10 +762,9 @@ export default function VoiceTuningPanel({
       <p className={`mt-5 ${VOICE_MUTED}`}>
         Save changes in Subtitle Editor before generating.
         Generate all bulk voices first, then fine-tune
-        individual lines. Changing a named character's gender
-        updates all of their lines and clears old clips generated
-        with a different voice. The bulk generator may overwrite
-        your per-line speed selections.
+        individual lines. Each line's voice automatically follows
+        the movie speaker's voice actor. The bulk generator may
+        overwrite your per-line speed selections.
       </p>
     </section>
   );

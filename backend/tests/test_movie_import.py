@@ -41,6 +41,44 @@ class MovieImportDownloadTest(unittest.TestCase):
         }
         return movie.jobs[job_id]
 
+    def test_extract_retries_youtube_with_alternate_clients(self):
+        calls = []
+
+        class FakeYDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download=False):
+                calls.append(
+                    self.options.get("extractor_args", {})
+                    .get("youtube", {})
+                    .get("player_client")
+                )
+                if len(calls) == 1:
+                    raise RuntimeError(
+                        "Sign in to confirm you're not a bot"
+                    )
+                return {
+                    "id": "abcdefghijk",
+                    "title": "Working video",
+                    "webpage_url": "https://www.youtube.com/watch?v=abcdefghijk",
+                }
+
+        with patch.object(movie.yt_dlp, "YoutubeDL", FakeYDL):
+            info = movie.extract_page(
+                "https://www.youtube.com/watch?v=abcdefghijk",
+                1,
+            )
+
+        self.assertEqual(info["title"], "Working video")
+        self.assertEqual(calls, [None, ["web_embedded"]])
+
     def test_download_retries_after_forbidden_error(self):
         job = self.prepare_job("fallback-job")
         calls = []

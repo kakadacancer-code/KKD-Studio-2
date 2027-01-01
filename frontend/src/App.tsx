@@ -34,7 +34,6 @@ import TimelineEditor, {
 import TimelineExtras from "./components/TimelineExtras";
 import PlatformGallery from "./components/PlatformGallery";
 import DubbingReview from "./components/DubbingReview";
-import CopyrightReview from "./components/CopyrightReview";
 import { processClip } from "./components/processClip";
 import VoiceTuningPanel from "./components/VoiceTuningPanel";
 import {
@@ -550,13 +549,6 @@ export default function App() {
                   videoRef={videoRef}
                 />
               </div>
-            }
-
-            // COPYRIGHT REVIEW
-            copyrightReview={
-              <CopyrightReview
-                projectId={current.id}
-              />
             }
           />
         </div>

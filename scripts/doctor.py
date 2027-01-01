@@ -55,7 +55,6 @@ required = [
     "backend/timeline_features_api.py",
     "backend/review_api.py",
     "backend/gallery_api.py",
-    "backend/copyright_api.py",
     "frontend/package.json",
     "frontend/src/App.tsx",
     "frontend/src/components/SubtitleEditor.tsx",
@@ -64,7 +63,6 @@ required = [
     "frontend/src/components/TimelineExtras.tsx",
     "frontend/src/components/DubbingReview.tsx",
     "frontend/src/components/PlatformGallery.tsx",
-    "frontend/src/components/CopyrightReview.tsx",
 ]
 
 for filename in required:
@@ -240,8 +238,6 @@ routes = [
     ("post", "/api/projects/{pid}/export-edits"),
     ("get", "/api/projects/{pid}/waveform"),
     ("get", "/api/projects/{pid}/dubbing-review"),
-    ("get", "/api/projects/{pid}/rights"),
-    ("post", "/api/projects/{pid}/export-rights"),
     ("get", "/api/platforms/bilibili/videos"),
     ("post", "/api/projects/{pid}/import-bilibili"),
 ]

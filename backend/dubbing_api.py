@@ -22,13 +22,21 @@ from pydantic import BaseModel, Field
 from ai_voice_only_export import export_soundtrack
 from project_activity import json_write_lock, write_json_file
 from services.voice_gender import (
+    GENDER_SOURCE_DETECTED,
+    GENDER_SOURCE_MANUAL,
     GENDER_VOICES,
     SUPPORTED_VOICES,
+    apply_detected_genders,
+    is_generic_speaker,
+    normalize_gender,
     segment_gender,
     set_speaker_gender,
+    speaker_genders,
     speaker_label,
+    speaker_name,
     sync_project_genders,
 )
+from services.voice_gender_detection import detect_segment_genders
 from services.voice_metadata import voice_key, voice_settings
 
 
@@ -453,6 +461,14 @@ async def generate_voice_lines(project, lines, on_progress=None, on_audio_ready=
 
 
 async def create_voice(project, segment, voice, rate, *, index=None):
+    segment_id = segment.get("id")
+    updated = await ensure_detected_genders(project, only_id=segment_id)
+    if updated is not project:
+        project = updated
+        segment = next(
+            item for item in project["segments"]
+            if str(item.get("id")) == str(segment_id)
+        )
     gender = segment_gender(project, segment)
     if gender:
         # A line's character gender is authoritative over any stale client voice.
@@ -465,6 +481,82 @@ async def create_voice(project, segment, voice, rate, *, index=None):
     if error:
         raise ValueError(error)
     return current, current["segments"][index]
+
+
+def movie_source(project):
+    """Resolve the project's movie file for original voice gender detection."""
+    video = project.get("video")
+    pid = project.get("id")
+    if not isinstance(video, str) or not video or not isinstance(pid, str):
+        return None
+    prefix = f"/media/{pid}/"
+    if video.startswith(prefix):
+        root = (MEDIA / pid).resolve()
+        candidate = (root / video[len(prefix):]).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():
+            return candidate
+        return None
+    candidate = Path(video)
+    if candidate.is_absolute() and candidate.is_file():
+        return candidate
+    return None
+
+
+def gender_needs_detection(project, row):
+    if not isinstance(row, dict):
+        return False
+    # The original movie voice actor is always authoritative; even a saved
+    # manual/legacy gender is re-checked when the movie is available.
+    source = str(row.get("gender_source") or "").strip().lower()
+    if source in (GENDER_SOURCE_DETECTED, "default"):
+        return False
+    try:
+        start = float(row["start"])
+        end = float(row["end"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return end > start and end - start >= 0.08
+
+
+async def ensure_detected_genders(project, *, only_id=None):
+    """Match lines without a gender to the original movie speaker's gender."""
+    rows = project.get("segments")
+    if not isinstance(rows, list):
+        return project
+    candidates = [
+        row for row in rows
+        if (only_id is None or str(row.get("id")) == str(only_id))
+        and gender_needs_detection(project, row)
+    ]
+    if not candidates:
+        return project
+    source = movie_source(project)
+    if source is None:
+        return project
+    detected = await asyncio.to_thread(detect_segment_genders, source, candidates)
+    mapping = {
+        str(row.get("id")): gender
+        for row, gender in zip(candidates, detected)
+        if gender
+    }
+    if not mapping:
+        return project
+    pid = project["id"]
+    video = project.get("video")
+    with json_write_lock(PROJECTS / f"{pid}.json"):
+        current = load_project(pid)
+        if current.get("video") != video:
+            return current
+        remaining = {
+            str(row.get("id")): mapping[str(row.get("id"))]
+            for row in current.get("segments", [])
+            if str(row.get("id")) in mapping
+            and (only_id is None or str(row.get("id")) == str(only_id))
+            and gender_needs_detection(current, row)
+        }
+        if remaining and apply_detected_genders(current, remaining):
+            save_project(current)
+    return current
 
 
 def requested_voice(project, segment, body):
@@ -533,6 +625,9 @@ async def generate_voice_batch(pid, body, on_progress=None, on_audio_ready=None,
     project = load_project(pid)
     video = project.get("video")
     if "video" in body.model_fields_set and project.get("video") != body.video:
+        raise HTTPException(409, "The source video changed. Reopen the project to generate voices.")
+    project = await ensure_detected_genders(project)
+    if project.get("video") != video:
         raise HTTPException(409, "The source video changed. Reopen the project to generate voices.")
     lines = []
     error = None

@@ -14,7 +14,13 @@ from fastapi.responses import PlainTextResponse
 from huggingface_hub.errors import LocalEntryNotFoundError
 from pydantic import BaseModel, ConfigDict
 from project_activity import json_write_lock, write_json_file
-from services.voice_gender import reconcile_genders, sync_project_genders
+from services.voice_gender import (
+    GENDER_SOURCE_DETECTED,
+    reconcile_genders,
+    sync_project_genders,
+    voice_for_gender,
+)
+from services.voice_gender_detection import detect_segment_genders
 from services.voice_metadata import clear_voice, voice_key, voice_settings
 
 ROOT = Path(__file__).resolve().parent
@@ -143,9 +149,20 @@ def transcribe_video(
                 "original": text,
                 "translated": "",
                 "speaker": "Speaker 1",
-                "gender": "male",
-                "voice": "km-KH-PisethNeural",
             })
+
+        # Match every subtitle to the original speaker's gender in the movie:
+        # female movie voice -> female Khmer voice, male -> male Khmer voice.
+        try:
+            detected = detect_segment_genders(source, result)
+        except Exception:
+            logger.warning("Speaker gender detection failed for %s", source, exc_info=True)
+            detected = [None] * len(result)
+        for row, gender in zip(result, detected):
+            gender = gender or "male"
+            row["gender"] = gender
+            row["voice"] = voice_for_gender(gender)
+            row["gender_source"] = GENDER_SOURCE_DETECTED
 
         with json_write_lock(project_file(pid)):
             current = load_project(pid)

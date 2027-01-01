@@ -38,18 +38,55 @@ pool = ThreadPoolExecutor(max_workers=2)
 
 DEFAULT_COOKIES = ROOT / "data" / "cookies.txt"
 
+
+class _SilentYdlLogger:
+    def debug(self, message):
+        pass
+
+    def info(self, message):
+        pass
+
+    def warning(self, message):
+        pass
+
+    def error(self, message):
+        pass
+
+
+SILENT_YDL_LOGGER = _SilentYdlLogger()
+
+HIGH_QUALITY_FORMAT = (
+    "bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/"
+    "bv*[ext=mp4]+ba[ext=m4a]/"
+    "b[ext=mp4]/"
+    "bv*+ba/b"
+)
+
+# YouTube frequently asks the default web client to sign in even when the
+# video is public.  The embedded/mobile clients still deliver public formats,
+# so inspection and downloads fall back through them before giving up.
+YOUTUBE_INSPECT_CLIENTS = (
+    None,
+    ["web_embedded"],
+    ["mweb"],
+    ["tv_samsung", "visionos", "ios", "android_vr"],
+)
+
 # Each retry uses a fresh extraction with a simpler format or
 # alternate YouTube clients so one blocked format URL does not
 # abort the whole import with HTTP 403.
 DOWNLOAD_ATTEMPTS = (
     {
-        "format": (
-            "bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/"
-            "bv*[ext=mp4]+ba[ext=m4a]/"
-            "b[ext=mp4]/"
-            "bv*+ba/b"
-        ),
+        "format": HIGH_QUALITY_FORMAT,
         "player_client": None,
+    },
+    {
+        "format": HIGH_QUALITY_FORMAT,
+        "player_client": ["web_embedded"],
+    },
+    {
+        "format": HIGH_QUALITY_FORMAT,
+        "player_client": ["mweb"],
     },
     {
         "format": "bv*+ba/b",
@@ -346,21 +383,48 @@ def movie_search(body: SearchRequest):
 
 
 def extract_page(url, page):
-    options = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "extract_flat": "in_playlist",
-        **ytdlp_runtime_options(),
-        "playliststart": (page - 1) * 40 + 1,
-        "playlistend": page * 40,
-        "socket_timeout": 20,
-        "ignoreerrors": True,
-        "noplaylist": False,
-    }
+    try:
+        platform = platform_for(url)
+    except ValueError:
+        platform = None
 
-    with yt_dlp.YoutubeDL(options) as ydl:
-        return ydl.extract_info(url, download=False)
+    attempts = YOUTUBE_INSPECT_CLIENTS if platform == "youtube" else (None,)
+    last_error = None
+
+    for clients in attempts:
+        options = {
+            "quiet": True,
+            "no_warnings": True,
+            "logger": SILENT_YDL_LOGGER,
+            "skip_download": True,
+            "extract_flat": "in_playlist",
+            **ytdlp_runtime_options(),
+            "playliststart": (page - 1) * 40 + 1,
+            "playlistend": page * 40,
+            "socket_timeout": 20,
+            "noplaylist": False,
+        }
+
+        if platform == "youtube" and clients:
+            options["extractor_args"] = {
+                "youtube": {
+                    "player_client": list(clients)
+                }
+            }
+
+        try:
+            with yt_dlp.YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False)
+            if info:
+                return info
+            last_error = last_error or ValueError("No metadata returned")
+        except Exception as exc:
+            last_error = exc
+
+    if last_error:
+        raise last_error
+
+    raise ValueError("No metadata returned")
 
 
 @router.post("/inspect")

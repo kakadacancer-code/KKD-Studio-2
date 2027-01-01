@@ -283,9 +283,6 @@ app.include_router(gallery_router)
 from review_api import router as review_router
 app.include_router(review_router)
 
-from copyright_api import router as copyright_router
-app.include_router(copyright_router)
-
 from transcription_api import router as transcription_router
 app.include_router(transcription_router)
 

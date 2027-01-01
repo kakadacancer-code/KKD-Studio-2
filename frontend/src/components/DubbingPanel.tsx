@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Mic2,
   Download,
@@ -8,14 +8,7 @@ import {
 
 import type { SubtitleSegment } from "./SubtitleEditor";
 import { generateKhmerVoices, voiceBatchMessage } from "./khmerVoiceClient";
-import {
-  GENDER_OPTIONS,
-  genderForRow,
-  genderLabel,
-  speakerLabel,
-  trackGenderWrite,
-  waitForGenderWrites,
-} from "./voiceGender";
+import { waitForGenderWrites } from "./voiceGender";
 
 const API = import.meta.env.DEV ? "http://localhost:8000" : "";
 
@@ -85,21 +78,6 @@ export default function DubbingPanel({
     if (!outputs[next] && ready && !busy && !missingVoices) void render(next);
   }
 
-  const speakers = useMemo(() => {
-    const groups = new Map<string, { speaker: string; count: number; genders: Set<string> }>();
-    for (const segment of segments) {
-      const speaker = speakerLabel(segment.speaker);
-      const group = groups.get(speaker) ?? { speaker, count: 0, genders: new Set<string>() };
-      group.count += 1;
-      group.genders.add(genderForRow(segment));
-      groups.set(speaker, group);
-    }
-    return Array.from(groups.values()).map(group => ({
-      ...group,
-      genders: Array.from(group.genders),
-    }));
-  }, [segments]);
-
   const translated = segments.filter(
     (segment) => segment.translated?.trim()
   );
@@ -130,30 +108,6 @@ export default function DubbingPanel({
     }
 
     return data;
-  }
-
-  async function setSpeakerGender(speaker: string, gender: string) {
-    setBusy(true);
-    setMessage(`Setting ${speaker} to ${genderLabel(gender)}...`);
-
-    try {
-      const data = await trackGenderWrite(request(
-        `/api/projects/${projectId}/gender`,
-        { speaker, gender },
-        "PUT",
-      ));
-      onUpdated(data.segments);
-      const changed = Array.isArray(data.changed) ? data.changed.length : 0;
-      setMessage(
-        changed
-          ? `${speaker}: ${genderLabel(gender)}. Updated ${changed} ${changed === 1 ? "line" : "lines"}; old clips with another voice were cleared.`
-          : `${speaker}: ${genderLabel(gender)}.`
-      );
-    } catch (error) {
-      setMessage(String(error));
-    } finally {
-      setBusy(false);
-    }
   }
 
   // GENERATE KHMER AI VOICES
@@ -232,41 +186,9 @@ export default function DubbingPanel({
 
       <div className="grid gap-3">
         <p className="m-0 rounded-[10px] border border-[rgba(139,92,246,0.28)] border-l-[3px] border-l-[#a78bfa] bg-[linear-gradient(100deg,rgba(139,92,246,0.18),rgba(34,211,238,0.08))] px-3 py-2.5 text-[11.5px] leading-[1.6] text-[#d3dcf0]">
-          Female characters always use the Sreymom voice. Male characters always use
-          the Piseth voice. Changing a character updates every line for that character.
+          Voices follow the original movie speaker automatically: female movie
+          voices use Sreymom, male movie voices use Piseth.
         </p>
-
-        {speakers.length > 0 && (
-          <div className="grid gap-2.5">
-            {speakers.map(({ speaker, count, genders }) => (
-              <label className="grid gap-[7px] text-xs font-medium text-[#c6d2e7]" key={speaker}>
-                <span className="flex items-center justify-between gap-2">
-                  {speaker}
-                  <small className="text-[10.5px] font-normal text-muted">{count} {count === 1 ? "line" : "lines"}</small>
-                </span>
-
-                <select
-                  className={SELECT_CLASS}
-                  aria-label={`Character gender for ${speaker}`}
-                  value={genders.length === 1 ? genders[0] : ""}
-                  disabled={busy}
-                  onChange={(event) => void setSpeakerGender(speaker, event.target.value)}
-                >
-                  {genders.length !== 1 && (
-                    <option value="" disabled>
-                      Mixed — choose one voice for all {count} lines
-                    </option>
-                  )}
-                  {GENDER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        )}
 
         <label className="grid gap-[7px] text-xs font-medium text-[#c6d2e7]">
           <span className="flex items-center justify-between gap-2">Speaking rate</span>
